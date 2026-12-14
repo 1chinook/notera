@@ -16,7 +16,7 @@ export async function createServer(options: ServerOptions = {}): Promise<{
   port: number;
 }> {
   const host = options.host ?? process.env.HOST ?? '0.0.0.0';
-  const port = options.port ?? Number(process.env.PORT ?? 3001);
+  const port = options.port ?? Number(process.env.PORT ?? 8003);
 
   const app = Fastify({ logger: true });
 

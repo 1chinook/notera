@@ -1,0 +1,15 @@
+{
+    "entries":  [
+                    {
+                        "path":  "~/.gemini/skill-library",
+                        "include_only":  [
+                                             "frontend-design",
+                                             "frontend-ui-engineering",
+                                             "gemini-api-dev",
+                                             "vercel-composition-patterns",
+                                             "vercel-react-best-practices",
+                                             "web-design-guidelines"
+                                         ]
+                    }
+                ]
+}

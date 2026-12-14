@@ -16,3 +16,7 @@ cp .env.example .env
 ```
 
 Gerekli `GEMINI_API_KEY` değerini `.env` dosyasına ekleyin.
+
+## Çalıştırma
+
+Proje kökünden `.\start.ps1` ile başlatılabilir (Frontend: `http://localhost:3004`, API: `http://127.0.0.1:8003/api/health`).
