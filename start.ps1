@@ -39,7 +39,7 @@ try {
 
     $tsxBin = Join-Path $ProjectDir 'node_modules\tsx\dist\cli.mjs'
     $backCmd = if (Test-Path -LiteralPath $tsxBin) {
-        "`"$($nodeCmd.Source)`" `"$tsxBin`" watch src/server/index.ts"
+        "`"$($nodeCmd.Source)`" `"$tsxBin`" src/server/index.ts"
     } else {
         "call `"$($npmCmd.Source)`" run dev:server"
     }
