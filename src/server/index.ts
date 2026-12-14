@@ -4,37 +4,54 @@ import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
+import type { PipelineDependencies } from '../core/pipeline/orchestrator.js';
+import { SessionStore } from '../core/storage/session-store.js';
+import { registerApiRoutes } from './routes.js';
 
 export interface ServerOptions {
   host?: string;
   port?: number;
+  dataDir?: string;
+  obsidianVaultDir?: string;
+  apiKey?: string;
+  logger?: boolean;
+  pipelineDeps?: PipelineDependencies;
 }
 
 export async function createServer(options: ServerOptions = {}): Promise<{
   app: FastifyInstance;
+  store: SessionStore;
   host: string;
   port: number;
 }> {
   const host = options.host ?? process.env.HOST ?? '0.0.0.0';
-  const port = options.port ?? Number(process.env.PORT ?? 8003);
+  const port = options.port ?? Number(process.env.PORT ?? 3001);
+  const dataDir = options.dataDir ?? process.env.DATA_DIR ?? './data';
+  const defaultObsidianVaultDir =
+    options.obsidianVaultDir ?? process.env.OBSIDIAN_VAULT_DIR ?? '';
 
-  const app = Fastify({ logger: true });
+  const store = new SessionStore(dataDir, { defaultObsidianVaultDir });
+  const app = Fastify({ logger: options.logger ?? true });
 
   await app.register(cors, { origin: true });
   await app.register(multipart, {
     limits: {
       fileSize: 512 * 1024 * 1024, // 512 MB max upload for long lecture audio / PDFs
+      files: 40,
     },
   });
 
-  app.get('/api/health', async () => ({
-    ok: true,
-    service: 'chalk-cast',
+  registerApiRoutes(app, {
+    store,
     host,
     port,
-  }));
+    ...(options.apiKey !== undefined ? { apiKey: options.apiKey } : {}),
+    ...(options.pipelineDeps !== undefined
+      ? { pipelineDeps: options.pipelineDeps }
+      : {}),
+  });
 
-  return { app, host, port };
+  return { app, store, host, port };
 }
 
 async function main(): Promise<void> {
