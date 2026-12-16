@@ -84,6 +84,7 @@ export const api = {
     title: string;
     languageHint?: 'tr' | 'en' | 'mixed';
     synthesisMode?: SynthesisMode;
+    audioDenoiseFilter?: boolean;
   }): Promise<SessionRecord> {
     return requestJson('/api/sessions', {
       method: 'POST',
@@ -144,7 +145,11 @@ export const api = {
 
   runPipeline(
     sessionId: string,
-    body: { synthesisMode: SynthesisMode; forceStages?: PipelineStageName[] },
+    body: {
+      synthesisMode: SynthesisMode;
+      audioDenoiseFilter?: boolean;
+      forceStages?: PipelineStageName[];
+    },
   ): Promise<RunPipelineResult> {
     return requestJson(`/api/sessions/${sessionId}/run`, {
       method: 'POST',

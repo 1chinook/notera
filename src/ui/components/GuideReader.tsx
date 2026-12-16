@@ -7,12 +7,20 @@ import {
   ChevronRight,
   Clock,
   Download,
+  GitCompare,
   HelpCircle,
   Lightbulb,
   Loader2,
+  ShieldAlert,
+  ShieldCheck,
   Volume2,
 } from 'lucide-react';
-import type { LectureGuideDocument } from '../../core/lecture/guide-schema.js';
+import {
+  parseAudioTimestampSec,
+  type LectureGuideDocument,
+  type MathItemVerification,
+  type SourceTag,
+} from '../../core/lecture/guide-schema.js';
 import type { SessionRecord } from '../../core/storage/types.js';
 import { FormulaBlock, MathText } from '../math/index.js';
 
@@ -43,6 +51,84 @@ const HIGHLIGHT_STYLES = {
   },
 } as const;
 
+const SOURCE_BADGE_STYLES: Record<SourceTag['type'], string> = {
+  audio: 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300',
+  board: 'border-amber-500/40 bg-amber-950/40 text-amber-300',
+  slide: 'border-sky-500/40 bg-sky-950/40 text-sky-300',
+  derived_step: 'border-violet-500/40 bg-violet-950/40 text-violet-300',
+};
+
+const SourceBadgeList: React.FC<{
+  sources: readonly SourceTag[];
+  hasAudio: boolean;
+  onSeekAudio: (sec: number) => void;
+}> = ({ sources, hasAudio, onSeekAudio }) => {
+  if (!sources || sources.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {sources.map((src, idx) => {
+        const tsSec =
+          src.type === 'audio' ? parseAudioTimestampSec(src.ref) : undefined;
+        const canSeek = tsSec !== undefined && hasAudio;
+        const cls = `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${SOURCE_BADGE_STYLES[src.type]}`;
+
+        if (canSeek) {
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => onSeekAudio(tsSec)}
+              title="Ses kaydında bu ana atla"
+              className={`${cls} hover:brightness-125 cursor-pointer transition`}
+            >
+              <Volume2 className="h-3 w-3" />
+              <span>{src.ref}</span>
+            </button>
+          );
+        }
+
+        return (
+          <span key={idx} className={cls}>
+            {src.type === 'derived_step' ? 'Ara Adım: ' : ''}
+            {src.ref}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
+
+const VerificationBadge: React.FC<{
+  verification?: MathItemVerification;
+}> = ({ verification }) => {
+  if (!verification || verification.status === 'unverifiable') return null;
+
+  if (verification.status === 'verified') {
+    return (
+      <span
+        title={`${verification.verifiedCount} sembolik eşitlik doğrulandı`}
+        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/40 px-2 py-0.5 text-[11px] font-medium text-emerald-300"
+      >
+        <ShieldCheck className="h-3 w-3" />
+        <span>✓ Sembolik doğrulandı</span>
+      </span>
+    );
+  }
+
+  const firstMsg = verification.issues[0]?.message ?? 'Matematiksel kontrol uyarısı';
+  return (
+    <span
+      title={verification.issues.map((i) => i.message).join(' | ')}
+      className="inline-flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-950/40 px-2 py-0.5 text-[11px] font-medium text-amber-200"
+    >
+      <ShieldAlert className="h-3 w-3" />
+      <span>⚠ Kontrol et</span>
+      <span className="sr-only">{firstMsg}</span>
+    </span>
+  );
+};
+
 export const GuideReader: React.FC<GuideReaderProps> = ({
   session,
   guide,
@@ -63,6 +149,8 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
   const audioUrl = session.audio
     ? `/api/sessions/${session.id}/files/audio/${encodeURIComponent(session.audio.storedName)}`
     : null;
+
+  const itemStatuses = guide.mathVerification?.itemStatuses ?? {};
 
   return (
     <div className="space-y-6">
@@ -117,6 +205,40 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
         </div>
       )}
 
+      {/* Cross-Source Discrepancies Alert */}
+      {guide.discrepancies.length > 0 && (
+        <section className="rounded-2xl border border-amber-500/40 bg-amber-950/25 p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-amber-200 flex items-center gap-2">
+            <GitCompare className="h-4 w-4 text-amber-300 shrink-0" />
+            <span>Kaynaklar Arası Çelişki / Hoca Düzeltmesi</span>
+          </h3>
+          <div className="space-y-2.5">
+            {guide.discrepancies.map((d, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-amber-500/30 bg-slate-950/60 p-3.5 text-xs sm:text-sm space-y-1.5"
+              >
+                <p className="font-semibold text-amber-200">
+                  <MathText text={d.topic} />
+                </p>
+                <p className="text-slate-300">
+                  <strong className="text-emerald-300">Ses Kaydı: </strong>
+                  <MathText text={d.audioClaim} />
+                </p>
+                <p className="text-slate-300">
+                  <strong className="text-sky-300">Tahta / Slayt: </strong>
+                  <MathText text={d.boardOrSlideClaim} />
+                </p>
+                <p className="text-amber-100/90">
+                  <strong>Çözüm / Açıklama: </strong>
+                  <MathText text={d.resolutionNote} />
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Big Picture */}
       <section className="rounded-2xl border border-indigo-500/30 bg-indigo-950/20 p-5 space-y-3">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-indigo-300">
@@ -151,7 +273,15 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
                 key={idx}
                 className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2"
               >
-                <h4 className="font-semibold text-sm text-indigo-200">{c.term}</h4>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-semibold text-sm text-indigo-200">{c.term}</h4>
+                  <VerificationBadge verification={itemStatuses[`concept:${idx}`]} />
+                </div>
+                <SourceBadgeList
+                  sources={c.sources}
+                  hasAudio={Boolean(audioUrl)}
+                  onSeekAudio={seekAudio}
+                />
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                   <MathText text={c.plainExplanation} />
                 </p>
@@ -177,44 +307,65 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
             key={section.id}
             className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-              <h4 className="text-base font-semibold text-slate-100">
-                {section.order}. {section.title}
-              </h4>
-              {section.timeRange && (
-                <span className="text-xs rounded-full bg-slate-800 border border-slate-700 px-2.5 py-0.5 text-slate-300">
-                  {section.timeRange}
-                </span>
-              )}
+            <div className="space-y-2 border-b border-slate-800 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-base font-semibold text-slate-100">
+                  {section.order}. {section.title}
+                </h4>
+                <div className="flex items-center gap-2">
+                  <VerificationBadge verification={itemStatuses[`section:${section.id}`]} />
+                  {section.timeRange && (
+                    <span className="text-xs rounded-full bg-slate-800 border border-slate-700 px-2.5 py-0.5 text-slate-300">
+                      {section.timeRange}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <SourceBadgeList
+                sources={section.sources}
+                hasAudio={Boolean(audioUrl)}
+                onSeekAudio={seekAudio}
+              />
             </div>
 
             <div className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
               <MathText text={section.narrativeMarkdown} />
             </div>
 
-            {section.stepByStepDerivations.map((deriv, dIdx) => (
-              <div
-                key={dIdx}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3"
-              >
-                <h5 className="text-xs font-semibold uppercase tracking-wide text-sky-300">
-                  {deriv.title}
-                </h5>
-                <ol className="space-y-2.5">
-                  {deriv.steps.map((step, sIdx) => (
-                    <li key={sIdx} className="space-y-1.5 text-sm text-slate-300">
-                      <div>
-                        <span className="font-semibold text-slate-200 mr-1.5">
-                          {sIdx + 1}.
-                        </span>
-                        <MathText text={step.explanation} />
-                      </div>
-                      {step.mathLatex && <FormulaBlock latex={step.mathLatex} />}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ))}
+            {section.stepByStepDerivations.map((deriv, dIdx) => {
+              const derivStatus = itemStatuses[`section:${section.id}:deriv:${dIdx}`];
+              return (
+                <div
+                  key={dIdx}
+                  className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h5 className="text-xs font-semibold uppercase tracking-wide text-sky-300">
+                      {deriv.title}
+                    </h5>
+                    <VerificationBadge verification={derivStatus} />
+                  </div>
+                  <ol className="space-y-2.5">
+                    {deriv.steps.map((step, sIdx) => (
+                      <li key={sIdx} className="space-y-1.5 text-sm text-slate-300">
+                        <div>
+                          <span className="font-semibold text-slate-200 mr-1.5">
+                            {sIdx + 1}.
+                          </span>
+                          <MathText text={step.explanation} />
+                        </div>
+                        {step.mathLatex && <FormulaBlock latex={step.mathLatex} />}
+                      </li>
+                    ))}
+                  </ol>
+                  {derivStatus?.status === 'warning' && derivStatus.issues.length > 0 && (
+                    <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+                      {derivStatus.issues[0]!.message}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             {section.professorHighlights.length > 0 && (
               <div className="space-y-2">
@@ -267,26 +418,42 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
         <section className="space-y-3">
           <h3 className="text-base font-semibold text-slate-100">Formül Özeti</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {guide.formulaSheet.map((f, idx) => (
-              <div
-                key={idx}
-                className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2"
-              >
-                <h4 className="font-semibold text-sm text-slate-100">{f.name}</h4>
-                <FormulaBlock latex={f.latex} />
-                <p className="text-xs text-slate-300">
-                  <MathText text={f.meaning} />
-                </p>
-                <p className="text-xs text-slate-400">
-                  <strong>Kullanım:</strong> <MathText text={f.whenToUse} />
-                </p>
-                {f.pitfall && (
-                  <p className="text-xs text-amber-300/90">
-                    <strong>Tuzak:</strong> <MathText text={f.pitfall} />
+            {guide.formulaSheet.map((f, idx) => {
+              const fStatus = itemStatuses[`formula:${idx}`];
+              return (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-semibold text-sm text-slate-100">{f.name}</h4>
+                    <VerificationBadge verification={fStatus} />
+                  </div>
+                  <SourceBadgeList
+                    sources={f.sources}
+                    hasAudio={Boolean(audioUrl)}
+                    onSeekAudio={seekAudio}
+                  />
+                  <FormulaBlock latex={f.latex} />
+                  {fStatus?.status === 'warning' && fStatus.issues.length > 0 && (
+                    <p className="text-[11px] text-amber-300">
+                      {fStatus.issues[0]!.message}
+                    </p>
+                  )}
+                  <p className="text-xs text-slate-300">
+                    <MathText text={f.meaning} />
                   </p>
-                )}
-              </div>
-            ))}
+                  <p className="text-xs text-slate-400">
+                    <strong>Kullanım:</strong> <MathText text={f.whenToUse} />
+                  </p>
+                  {f.pitfall && (
+                    <p className="text-xs text-amber-300/90">
+                      <strong>Tuzak:</strong> <MathText text={f.pitfall} />
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -297,14 +464,23 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
           <h3 className="text-base font-semibold text-slate-100">Çözümlü Örnekler</h3>
           {guide.workedExamples.map((ex, idx) => {
             const open = Boolean(revealedExamples[idx]);
+            const exStatus = itemStatuses[`example:${idx}`];
             return (
               <div
                 key={idx}
                 className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3"
               >
-                <h4 className="font-semibold text-sm text-indigo-200">
-                  Örnek {idx + 1}: {ex.title}
-                </h4>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-semibold text-sm text-indigo-200">
+                    Örnek {idx + 1}: {ex.title}
+                  </h4>
+                  <VerificationBadge verification={exStatus} />
+                </div>
+                <SourceBadgeList
+                  sources={ex.sources}
+                  hasAudio={Boolean(audioUrl)}
+                  onSeekAudio={seekAudio}
+                />
                 <p className="text-sm text-slate-200">
                   <MathText text={ex.problemMarkdown} />
                 </p>
@@ -331,6 +507,11 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
                         </li>
                       ))}
                     </ol>
+                    {exStatus?.status === 'warning' && exStatus.issues.length > 0 && (
+                      <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+                        {exStatus.issues[0]!.message}
+                      </div>
+                    )}
                     <p className="font-semibold text-emerald-300">
                       Sonuç: <MathText text={ex.finalAnswer} />
                     </p>

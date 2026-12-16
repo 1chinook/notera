@@ -35,6 +35,7 @@ export const App: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('sources');
   const [synthesisMode, setSynthesisMode] = useState<SynthesisMode>('deep');
+  const [audioDenoiseFilter, setAudioDenoiseFilter] = useState<boolean>(true);
   const [isRunning, setIsRunning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export const App: React.FC = () => {
       setHealth(h);
       setSettings(s);
       setSynthesisMode(s.defaultSynthesisMode);
+      setAudioDenoiseFilter(s.audioDenoiseFilter);
       setCourses(c);
       setSessions(sess);
       if (c.length > 0 && !newSessionCourseId) {
@@ -80,6 +82,7 @@ export const App: React.FC = () => {
       const res = await api.getArtifacts(sessionId);
       setArtifacts(res);
       setSynthesisMode(res.session.synthesisMode);
+      setAudioDenoiseFilter(res.session.audioDenoiseFilter);
       setExportMessage(null);
     } catch (err) {
       setGlobalError(
@@ -155,6 +158,7 @@ export const App: React.FC = () => {
     try {
       const res = await api.runPipeline(selectedSessionId, {
         synthesisMode,
+        audioDenoiseFilter,
         ...(forceRefresh
           ? { forceStages: ['boards', 'slides', 'transcript', 'guide'] }
           : {}),
@@ -393,6 +397,8 @@ export const App: React.FC = () => {
                 health={health}
                 synthesisMode={synthesisMode}
                 onChangeSynthesisMode={setSynthesisMode}
+                audioDenoiseFilter={audioDenoiseFilter}
+                onChangeAudioDenoiseFilter={setAudioDenoiseFilter}
                 onSessionUpdated={handleSessionUpdated}
                 onRunPipeline={handleRunPipeline}
                 isRunning={isRunning}
@@ -480,6 +486,7 @@ export const App: React.FC = () => {
             const updated = await api.updateSettings(patch);
             setSettings(updated);
             setSynthesisMode(updated.defaultSynthesisMode);
+            setAudioDenoiseFilter(updated.audioDenoiseFilter);
           }}
           onClose={() => setShowSettings(false)}
         />

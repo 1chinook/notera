@@ -10,7 +10,13 @@ export type {
   UploadedRemoteAudioFile,
 } from './types.js';
 
-export { NodeFfmpegRunner, computeChunkPlan } from './ffmpeg.js';
+export {
+  AMPHITHEATER_AUDIO_FILTER,
+  NodeFfmpegRunner,
+  buildFfmpegChunkArgs,
+  computeChunkPlan,
+  type BuildFfmpegChunkArgsParams,
+} from './ffmpeg.js';
 export {
   groupWordsIntoSegments,
   mergeChunkTranscripts,

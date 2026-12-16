@@ -8,6 +8,38 @@ const execFileAsync = promisify(execFile);
 
 const MAX_SAFE_CHUNK_WITH_TAIL_SEC = 28 * 60; // stay safely below 30m word-timestamp limit
 
+export const AMPHITHEATER_AUDIO_FILTER =
+  'highpass=f=80,afftdn=nf=-25,loudnorm=I=-16:TP=-1.5:LRA=11';
+
+export interface BuildFfmpegChunkArgsParams {
+  inputPath: string;
+  outputPath: string;
+  startOffsetSec?: number;
+  durationSec?: number;
+  enableDenoiseFilter?: boolean;
+}
+
+/**
+ * Builds deterministic ffmpeg CLI arguments for 16 kHz mono AAC chunking/preprocessing.
+ */
+export function buildFfmpegChunkArgs(params: BuildFfmpegChunkArgsParams): string[] {
+  const args: string[] = ['-y'];
+  if (params.startOffsetSec !== undefined && params.startOffsetSec > 0) {
+    args.push('-ss', String(params.startOffsetSec));
+  }
+  if (params.durationSec !== undefined && params.durationSec > 0) {
+    args.push('-t', String(params.durationSec));
+  }
+  args.push('-i', params.inputPath, '-vn');
+
+  if (params.enableDenoiseFilter ?? true) {
+    args.push('-af', AMPHITHEATER_AUDIO_FILTER);
+  }
+
+  args.push('-ac', '1', '-ar', '16000', '-c:a', 'aac', '-b:a', '64k', params.outputPath);
+  return args;
+}
+
 /**
  * Computes an overlapped chunking plan.
  * Default: 20 min (1200s) chunks with 18s overlap so explanations are not cut mid-sentence.
@@ -130,27 +162,10 @@ export class NodeFfmpegRunner implements AudioFfmpegRunner {
     outputPath: string;
     startOffsetSec: number;
     durationSec: number;
+    enableDenoiseFilter?: boolean;
   }): Promise<void> {
     fs.mkdirSync(path.dirname(params.outputPath), { recursive: true });
-    const args = [
-      '-y',
-      '-ss',
-      String(params.startOffsetSec),
-      '-t',
-      String(params.durationSec),
-      '-i',
-      params.inputPath,
-      '-vn',
-      '-ac',
-      '1',
-      '-ar',
-      '16000',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '64k',
-      params.outputPath,
-    ];
+    const args = buildFfmpegChunkArgs(params);
     await execFileAsync(this.ffmpegBin, args, { timeout: 180_000 });
   }
 }

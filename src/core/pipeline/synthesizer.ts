@@ -15,8 +15,12 @@ import {
   parseLectureGuideDocument,
   type LectureGuideDocument,
 } from '../lecture/guide-schema.js';
+import {
+  countCriticalMathIssues,
+  verifyLectureGuideMath,
+} from '../lecture/math-verifier.js';
 
-export const SYNTHESIS_PROMPT_VERSION = 'v1';
+export const SYNTHESIS_PROMPT_VERSION = 'v2';
 
 export const SYNTHESIS_SYSTEM_INSTRUCTION = [
   'Sen üniversite öğrencilerine konuyu sıfırdan, sezgisel ve akıcı şekilde öğreten uzman bir "Ders Asistanı"sın.',
@@ -31,11 +35,17 @@ export const SYNTHESIS_SYSTEM_INSTRUCTION = [
   '- Önce "Büyük Resim" (bu ders neyi çözüyor, neden önemli) ve "Ön Bilgiler" ile zemin hazırla.',
   '- Kavramları önce sade günlük/sezgisel dille anlat, ardından formal tanım ve LaTeX formülünü ver.',
   '- Ders akışını mantıksal bölümlere (`sections`) ayır; her bölümde hocanın sözel geçişlerini tahta (`linkedBoardIds`) ve slayt (`linkedSlidePages`) referanslarıyla hizala.',
+  '- KAYNAK ETİKETLEME (`sources`): Her bölüm, kavram, formül (`formulaSheet`) ve çözümlü örnek için `sources` dizisini `{ type, ref }` biçiminde doldur:',
+  '  * `type: "audio"` -> örn. `ref: "Ses 14:20"` (ses transkriptindeki ilgili zaman damgası)',
+  '  * `type: "board"` -> örn. `ref: "Tahta #2"`',
+  '  * `type: "slide"` -> örn. `ref: "Slayt s. 5"`',
+  '  * `type: "derived_step"` -> örn. `ref: "Ara Adım Açılımı"` (hocanın atladığı ama öğrencinin anlaması için senin açtığın ara matematiksel/mantıksal adımlar için; böylece hocanın söylediğiyle yapay zeka açılımı kesin ayrışsın).',
+  '- ÇAPRAZ ÇELİŞKİ TESPİTİ (`discrepancies`): Tahta OCR\'ı, slayt ve hocanın ses kaydı arasında işaret, katsayı, sınır veya tanım çelişkisi varsa (ör. hoca tahtada "+" yazıp sözlü olarak "pardon eksi olacaktı" dediyse veya slaytta farklı katsayı varsa) sessizce geçme; mutlaka `discrepancies` dizisine `{ topic, audioClaim, boardOrSlideClaim, resolutionNote }` olarak kaydet.',
   '- Hocanın "burası sınavda çıkar", "dikkat edin şu hatayı yapmayın" dediği yerleri `professorHighlights` içine yerleştir.',
   '- Matematik/fen türetmelerinde adım atlama (`stepByStepDerivations`).',
   '- Özgün, adım adım çözümlü örnekler (`workedExamples`) ve zorluk seviyeli `selfTestQuestions` oluştur.',
-  '- Okunamayan tahta bölgesi veya ses/slayt çelişkisi varsa uydurma; `gapsAndWarnings` içinde açıkça bildir.',
-  '- Tüm satır içi formüllerde `$...$`, ayrı blok denklemlerde `$$...$$` veya ilgili `latex` alanlarında saf LaTeX kullan. Yanıtı yalnızca geçerli JSON olarak döndür.',
+  '- Okunamayan tahta bölgesi veya ses/slayt eksiği varsa uydurma; `gapsAndWarnings` içinde açıkça bildir.',
+  '- Tüm satır içi formüllerde `$...$`, ayrı blok denklemlerde `$$...$$` veya ilgili `latex` alanlarında geçerli, KaTeX uyumlu saf LaTeX kullan. Yanıtı yalnızca geçerli JSON olarak döndür.',
 ].join('\n');
 
 export interface SynthesisInput {
@@ -211,7 +221,8 @@ export function createGeminiSynthesisClient(apiKey: string): SynthesisClientLike
 
 /**
  * Synthesizes a validated LectureGuideDocument using `gemini-4-neon` (deep, default)
- * or `gemini-4-hydrogen` (fast), with automatic 1-time schema repair retry.
+ * or `gemini-4-hydrogen` (fast), runs schema repair if needed, then runs KaTeX strict
+ * + symbolic math verification with up to 1 targeted math-repair turn.
  */
 export async function synthesizeLectureGuide(
   client: SynthesisClientLike,
@@ -236,9 +247,9 @@ export async function synthesizeLectureGuide(
   );
   usages.push(firstRes.usage);
 
+  let guide: LectureGuideDocument;
   try {
-    const guide = parseLectureGuideDocument(firstRes.outputText);
-    return { guide, usage: firstRes.usage, modelId: model };
+    guide = parseLectureGuideDocument(firstRes.outputText);
   } catch (parseErr) {
     // 1-time schema repair attempt
     const repairPrompt = [
@@ -261,19 +272,75 @@ export async function synthesizeLectureGuide(
       { maxAttempts: 2, initialDelayMs: 1_000, signal },
     );
     usages.push(repairRes.usage);
-
-    const guide = parseLectureGuideDocument(repairRes.outputText);
-    const merged = mergeTokenUsage(usages);
-    return {
-      guide,
-      modelId: model,
-      usage: {
-        inputTokens: merged.totalInputTokens,
-        outputTokens: merged.totalOutputTokens,
-        thoughtTokens: merged.totalThoughtTokens,
-        totalTokens: merged.totalTokens,
-        model,
-      },
-    };
+    guide = parseLectureGuideDocument(repairRes.outputText);
   }
+
+  // Run deterministic KaTeX strict + symbolic verifier
+  let mathReport = verifyLectureGuideMath(guide);
+  const initialCriticalCount = countCriticalMathIssues(mathReport);
+
+  if (initialCriticalCount > 0) {
+    const criticalIssues = mathReport.issues
+      .filter((i) => i.severity === 'error')
+      .slice(0, 10);
+
+    const mathRepairPrompt = [
+      'Ürettiğin LectureGuideDocument içindeki aşağıdaki matematik/LaTeX ifadelerinde otomatik doğrulayıcı tarafından sözdizimi veya cebirsel tutarsızlık tespit edildi:',
+      '',
+      ...criticalIssues.map(
+        (issue, idx) =>
+          `${idx + 1}. [${issue.location}] (${issue.kind}) İfade: \`${issue.expression}\` -> Sorun: ${issue.message}`,
+      ),
+      '',
+      'Kurallar:',
+      '- YALNIZCA yukarıda listelenen hatalı LaTeX ifadelerini veya cebirsel adımları düzelt.',
+      '- Belgenin geri kalan anlatımını, kaynak etiketlerini (`sources`) ve `discrepancies` kayıtlarını koru.',
+      '- Geçerli LectureGuideDocument JSON çıktısını döndür.',
+      '',
+      'Mevcut JSON:',
+      JSON.stringify(guide),
+    ].join('\n');
+
+    try {
+      const mathRepairRes = await withRetry(
+        () =>
+          client.synthesize({
+            model,
+            thinkingLevel: 'low',
+            systemInstruction: SYNTHESIS_SYSTEM_INSTRUCTION,
+            prompt: mathRepairPrompt,
+            schema: LECTURE_GUIDE_JSON_SCHEMA,
+          }),
+        { maxAttempts: 2, initialDelayMs: 1_000, signal },
+      );
+      usages.push(mathRepairRes.usage);
+
+      const repairedGuide = parseLectureGuideDocument(mathRepairRes.outputText);
+      const repairedReport = verifyLectureGuideMath(repairedGuide);
+      if (countCriticalMathIssues(repairedReport) <= initialCriticalCount) {
+        guide = repairedGuide;
+        mathReport = { ...repairedReport, repaired: true };
+      }
+    } catch {
+      // Keep original parsed guide + its deterministic warning report if repair call fails
+    }
+  }
+
+  guide = {
+    ...guide,
+    mathVerification: mathReport,
+  };
+
+  const merged = mergeTokenUsage(usages);
+  return {
+    guide,
+    modelId: model,
+    usage: {
+      inputTokens: merged.totalInputTokens,
+      outputTokens: merged.totalOutputTokens,
+      thoughtTokens: merged.totalThoughtTokens,
+      totalTokens: merged.totalTokens,
+      model,
+    },
+  };
 }

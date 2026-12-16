@@ -27,6 +27,7 @@ const CreateSessionBodySchema = z.object({
   title: z.string().trim().min(1),
   languageHint: z.enum(['tr', 'en', 'mixed']).optional(),
   synthesisMode: z.enum(['fast', 'deep']).optional(),
+  audioDenoiseFilter: z.boolean().optional(),
 });
 
 const UpdateSettingsBodySchema = z.object({
@@ -35,6 +36,7 @@ const UpdateSettingsBodySchema = z.object({
   defaultSynthesisMode: z.enum(['fast', 'deep']).optional(),
   audioChunkMinutes: z.number().int().min(5).max(28).optional(),
   audioOverlapSec: z.number().int().min(0).max(60).optional(),
+  audioDenoiseFilter: z.boolean().optional(),
 });
 
 const SaveSlidePagesBodySchema = z.object({
@@ -54,6 +56,7 @@ const SaveSlidePagesBodySchema = z.object({
 
 const RunPipelineBodySchema = z.object({
   synthesisMode: z.enum(['fast', 'deep']).optional(),
+  audioDenoiseFilter: z.boolean().optional(),
   forceStages: z
     .array(z.enum(['boards', 'slides', 'transcript', 'guide']))
     .optional(),
@@ -172,6 +175,9 @@ export function registerApiRoutes(
           : {}),
         ...(parsed.data.synthesisMode !== undefined
           ? { synthesisMode: parsed.data.synthesisMode }
+          : {}),
+        ...(parsed.data.audioDenoiseFilter !== undefined
+          ? { audioDenoiseFilter: parsed.data.audioDenoiseFilter }
           : {}),
       });
       return reply.code(201).send(session);
@@ -378,6 +384,9 @@ export function registerApiRoutes(
         const result = await runSessionPipeline(store, req.params.id, deps, {
           ...(parsed.data.synthesisMode
             ? { synthesisMode: parsed.data.synthesisMode }
+            : {}),
+          ...(parsed.data.audioDenoiseFilter !== undefined
+            ? { audioDenoiseFilter: parsed.data.audioDenoiseFilter }
             : {}),
           ...(parsed.data.forceStages
             ? { forceStages: parsed.data.forceStages as PipelineStageName[] }

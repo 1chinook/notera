@@ -5,25 +5,67 @@ import type {
   LectureObsidianExportInput,
 } from '../export/types.js';
 
-export const SourceRefSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('audio'),
-    startSec: z.number().min(0),
-    endSec: z.number().min(0),
-    excerpt: z.string().optional(),
-  }),
-  z.object({
-    kind: z.literal('board'),
-    boardId: z.string().min(1),
-    boardIndex: z.number().int().min(1),
-  }),
-  z.object({
-    kind: z.literal('slide'),
-    pageNumber: z.number().int().min(1),
-  }),
+export const SourceTagSchema = z.object({
+  type: z.enum(['audio', 'board', 'slide', 'derived_step']),
+  ref: z.string().min(1),
+});
+
+export type SourceTag = z.infer<typeof SourceTagSchema>;
+
+export const DiscrepancySchema = z.object({
+  topic: z.string().min(1),
+  audioClaim: z.string().min(1),
+  boardOrSlideClaim: z.string().min(1),
+  resolutionNote: z.string().min(1),
+});
+
+export type DiscrepancyItem = z.infer<typeof DiscrepancySchema>;
+
+export const MathIssueKindSchema = z.enum([
+  'katex_syntax',
+  'katex_strict_warning',
+  'symbolic_mismatch',
+  'symbolic_undefined',
 ]);
 
-export type SourceRef = z.infer<typeof SourceRefSchema>;
+export type MathIssueKind = z.infer<typeof MathIssueKindSchema>;
+
+export const MathVerificationIssueSchema = z.object({
+  itemKey: z.string().min(1),
+  location: z.string().min(1),
+  kind: MathIssueKindSchema,
+  severity: z.enum(['error', 'warning']),
+  expression: z.string().min(1),
+  message: z.string().min(1),
+});
+
+export type MathVerificationIssue = z.infer<typeof MathVerificationIssueSchema>;
+
+export const MathItemStatusSchema = z.enum(['verified', 'warning', 'unverifiable']);
+
+export type MathItemStatus = z.infer<typeof MathItemStatusSchema>;
+
+export const MathItemVerificationSchema = z.object({
+  status: MathItemStatusSchema,
+  checkedCount: z.number().int().min(0),
+  verifiedCount: z.number().int().min(0),
+  issues: z.array(MathVerificationIssueSchema).default([]),
+});
+
+export type MathItemVerification = z.infer<typeof MathItemVerificationSchema>;
+
+export const MathVerificationReportSchema = z.object({
+  checkedExpressions: z.number().int().min(0),
+  katexErrorCount: z.number().int().min(0),
+  katexWarningCount: z.number().int().min(0),
+  symbolicVerifiedCount: z.number().int().min(0),
+  symbolicMismatchCount: z.number().int().min(0),
+  repaired: z.boolean().default(false),
+  issues: z.array(MathVerificationIssueSchema).default([]),
+  itemStatuses: z.record(z.string(), MathItemVerificationSchema).default({}),
+});
+
+export type MathVerificationReport = z.infer<typeof MathVerificationReportSchema>;
 
 export const DerivationStepSchema = z.object({
   explanation: z.string().min(1),
@@ -57,7 +99,7 @@ export const LectureSectionSchema = z.object({
       answer: z.string().min(1),
     })
     .optional(),
-  sources: z.array(SourceRefSchema).default([]),
+  sources: z.array(SourceTagSchema).default([]),
 });
 
 export type LectureSection = z.infer<typeof LectureSectionSchema>;
@@ -67,7 +109,7 @@ export const LectureConceptSchema = z.object({
   plainExplanation: z.string().min(1),
   formalDefinitionLatex: z.string().optional(),
   intuitionAnalogy: z.string().optional(),
-  sources: z.array(SourceRefSchema).default([]),
+  sources: z.array(SourceTagSchema).default([]),
 });
 
 export const LectureFormulaSchema = z.object({
@@ -76,6 +118,7 @@ export const LectureFormulaSchema = z.object({
   meaning: z.string().min(1),
   whenToUse: z.string().min(1),
   pitfall: z.string().optional(),
+  sources: z.array(SourceTagSchema).default([]),
 });
 
 export const LectureWorkedExampleSchema = z.object({
@@ -84,7 +127,7 @@ export const LectureWorkedExampleSchema = z.object({
   steps: z.array(z.string().min(1)).min(1),
   finalAnswer: z.string().min(1),
   takeaway: z.string().min(1),
-  sources: z.array(SourceRefSchema).default([]),
+  sources: z.array(SourceTagSchema).default([]),
 });
 
 export const LectureSelfTestSchema = z.object({
@@ -96,7 +139,7 @@ export const LectureSelfTestSchema = z.object({
 
 export const LectureGapWarningSchema = z.object({
   message: z.string().min(1),
-  sources: z.array(SourceRefSchema).default([]),
+  sources: z.array(SourceTagSchema).default([]),
 });
 
 export const LectureGuideDocumentSchema = z.object({
@@ -118,49 +161,30 @@ export const LectureGuideDocumentSchema = z.object({
   formulaSheet: z.array(LectureFormulaSchema).default([]),
   workedExamples: z.array(LectureWorkedExampleSchema).default([]),
   selfTestQuestions: z.array(LectureSelfTestSchema).default([]),
+  discrepancies: z.array(DiscrepancySchema).default([]),
   gapsAndWarnings: z.array(LectureGapWarningSchema).default([]),
+  mathVerification: MathVerificationReportSchema.optional(),
 });
 
 export type LectureGuideDocument = z.infer<typeof LectureGuideDocumentSchema>;
 
-const SOURCE_REF_JSON_SCHEMA = {
-  anyOf: [
-    {
-      type: 'object',
-      additionalProperties: false,
-      required: ['kind', 'startSec', 'endSec'],
-      properties: {
-        kind: { type: 'string', enum: ['audio'] },
-        startSec: { type: 'number' },
-        endSec: { type: 'number' },
-        excerpt: { type: 'string' },
-      },
+const SOURCE_TAG_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['type', 'ref'],
+  properties: {
+    type: {
+      type: 'string',
+      enum: ['audio', 'board', 'slide', 'derived_step'],
     },
-    {
-      type: 'object',
-      additionalProperties: false,
-      required: ['kind', 'boardId', 'boardIndex'],
-      properties: {
-        kind: { type: 'string', enum: ['board'] },
-        boardId: { type: 'string', minLength: 1 },
-        boardIndex: { type: 'integer', minimum: 1 },
-      },
-    },
-    {
-      type: 'object',
-      additionalProperties: false,
-      required: ['kind', 'pageNumber'],
-      properties: {
-        kind: { type: 'string', enum: ['slide'] },
-        pageNumber: { type: 'integer', minimum: 1 },
-      },
-    },
-  ],
+    ref: { type: 'string', minLength: 1 },
+  },
 };
 
 /**
  * Self-contained JSON Schema passed to Gemini Interactions API `response_format`
- * for generating LectureGuideDocument.
+ * for generating LectureGuideDocument. (`mathVerification` is intentionally omitted
+ * so only the deterministic backend verifier populates it.)
  */
 export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
   type: 'object',
@@ -174,6 +198,7 @@ export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
     'formulaSheet',
     'workedExamples',
     'selfTestQuestions',
+    'discrepancies',
     'gapsAndWarnings',
   ],
   properties: {
@@ -217,7 +242,7 @@ export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
           plainExplanation: { type: 'string', minLength: 1 },
           formalDefinitionLatex: { type: 'string' },
           intuitionAnalogy: { type: 'string' },
-          sources: { type: 'array', items: SOURCE_REF_JSON_SCHEMA },
+          sources: { type: 'array', items: SOURCE_TAG_JSON_SCHEMA },
         },
       },
     },
@@ -298,7 +323,7 @@ export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
               answer: { type: 'string', minLength: 1 },
             },
           },
-          sources: { type: 'array', items: SOURCE_REF_JSON_SCHEMA },
+          sources: { type: 'array', items: SOURCE_TAG_JSON_SCHEMA },
         },
       },
     },
@@ -307,13 +332,14 @@ export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['name', 'latex', 'meaning', 'whenToUse'],
+        required: ['name', 'latex', 'meaning', 'whenToUse', 'sources'],
         properties: {
           name: { type: 'string', minLength: 1 },
           latex: { type: 'string', minLength: 1 },
           meaning: { type: 'string', minLength: 1 },
           whenToUse: { type: 'string', minLength: 1 },
           pitfall: { type: 'string' },
+          sources: { type: 'array', items: SOURCE_TAG_JSON_SCHEMA },
         },
       },
     },
@@ -336,7 +362,7 @@ export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
           steps: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
           finalAnswer: { type: 'string', minLength: 1 },
           takeaway: { type: 'string', minLength: 1 },
-          sources: { type: 'array', items: SOURCE_REF_JSON_SCHEMA },
+          sources: { type: 'array', items: SOURCE_TAG_JSON_SCHEMA },
         },
       },
     },
@@ -354,6 +380,20 @@ export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
         },
       },
     },
+    discrepancies: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['topic', 'audioClaim', 'boardOrSlideClaim', 'resolutionNote'],
+        properties: {
+          topic: { type: 'string', minLength: 1 },
+          audioClaim: { type: 'string', minLength: 1 },
+          boardOrSlideClaim: { type: 'string', minLength: 1 },
+          resolutionNote: { type: 'string', minLength: 1 },
+        },
+      },
+    },
     gapsAndWarnings: {
       type: 'array',
       items: {
@@ -362,7 +402,7 @@ export const LECTURE_GUIDE_JSON_SCHEMA: Record<string, unknown> = {
         required: ['message', 'sources'],
         properties: {
           message: { type: 'string', minLength: 1 },
-          sources: { type: 'array', items: SOURCE_REF_JSON_SCHEMA },
+          sources: { type: 'array', items: SOURCE_TAG_JSON_SCHEMA },
         },
       },
     },
@@ -395,7 +435,32 @@ function normalizeStringsDeep<T>(value: T): T {
 }
 
 /**
+ * Extracts timestamp seconds from source refs like "Ses 14:20" or "01:05:10".
+ */
+export function parseAudioTimestampSec(ref: string): number | undefined {
+  const hmsMatch = /\b(\d{1,2}):(\d{2}):(\d{2})\b/.exec(ref);
+  if (hmsMatch) {
+    const h = Number.parseInt(hmsMatch[1]!, 10);
+    const m = Number.parseInt(hmsMatch[2]!, 10);
+    const s = Number.parseInt(hmsMatch[3]!, 10);
+    if (m < 60 && s < 60) {
+      return h * 3600 + m * 60 + s;
+    }
+  }
+  const msMatch = /\b(\d{1,3}):(\d{2})\b/.exec(ref);
+  if (msMatch) {
+    const m = Number.parseInt(msMatch[1]!, 10);
+    const s = Number.parseInt(msMatch[2]!, 10);
+    if (s < 60) {
+      return m * 60 + s;
+    }
+  }
+  return undefined;
+}
+
+/**
  * Parses and validates raw JSON model output into a Turkish-NFC normalized LectureGuideDocument.
+ * Strips any untrusted `mathVerification` field from raw model output.
  */
 export function parseLectureGuideDocument(rawJson: string): LectureGuideDocument {
   const cleaned = stripJsonCodeFences(rawJson);
@@ -406,6 +471,10 @@ export function parseLectureGuideDocument(rawJson: string): LectureGuideDocument
     throw new Error(
       `Ders anlatımı yanıtı geçerli JSON değil: ${cause instanceof Error ? cause.message : String(cause)}`,
     );
+  }
+
+  if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    delete (parsed as Record<string, unknown>)['mathVerification'];
   }
 
   const validated = LectureGuideDocumentSchema.safeParse(parsed);
@@ -438,6 +507,11 @@ function formatSecClock(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function formatSourceTagList(sources: readonly SourceTag[]): string {
+  if (sources.length === 0) return '';
+  return sources.map((s) => `[${s.ref}]`).join(' ');
+}
+
 export interface LectureObsidianConversionMeta {
   sessionId: string;
   createdAtIso: string;
@@ -458,6 +532,15 @@ export function lectureGuideToObsidianInput(
     '',
     `**Neden Önemli:** ${guide.bigPicture.whyItMatters.trim()}`,
   ];
+
+  if (guide.discrepancies.length > 0) {
+    bigPictureParts.push('', '> [!warning] Kaynaklar Arası Çelişki / Hoca Düzeltmesi');
+    for (const d of guide.discrepancies) {
+      bigPictureParts.push(
+        `> - **${d.topic}:** Ses (*${d.audioClaim}*) vs Tahta/Slayt (*${d.boardOrSlideClaim}*) -> ${d.resolutionNote}`,
+      );
+    }
+  }
 
   if (guide.meta.prerequisites.length > 0) {
     bigPictureParts.push(
@@ -480,12 +563,20 @@ export function lectureGuideToObsidianInput(
         ? ` ($${c.formalDefinitionLatex.replace(/^\$+|\$+$/g, '')}$)`
         : '';
       const analogy = c.intuitionAnalogy ? ` — *Sezgi:* ${c.intuitionAnalogy}` : '';
-      bigPictureParts.push(`- **${c.term}**${formula}: ${c.plainExplanation}${analogy}`);
+      const refs = formatSourceTagList(c.sources);
+      bigPictureParts.push(
+        `- **${c.term}**${formula}: ${c.plainExplanation}${analogy}${refs ? ` *(${refs})*` : ''}`,
+      );
     }
   }
 
   const sections = guide.sections.map((section) => {
-    const mdParts: string[] = [section.narrativeMarkdown.trim()];
+    const mdParts: string[] = [];
+    const sectionRefs = formatSourceTagList(section.sources);
+    if (sectionRefs) {
+      mdParts.push(`*Kaynaklar: ${sectionRefs}*`, '');
+    }
+    mdParts.push(section.narrativeMarkdown.trim());
 
     for (const deriv of section.stepByStepDerivations) {
       mdParts.push('', `#### ${deriv.title}`, '');
@@ -541,17 +632,21 @@ export function lectureGuideToObsidianInput(
     sourceNames: meta.sourceNames,
     bigPicture: bigPictureParts.join('\n'),
     sections,
-    formulas: guide.formulaSheet.map((f) => ({
-      name: f.name,
-      latex: f.latex,
-      description: [
-        f.meaning,
-        `**Ne zaman kullanılır:** ${f.whenToUse}`,
-        f.pitfall ? `**Dikkat:** ${f.pitfall}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
-    })),
+    formulas: guide.formulaSheet.map((f) => {
+      const refs = formatSourceTagList(f.sources);
+      return {
+        name: f.name,
+        latex: f.latex,
+        description: [
+          f.meaning,
+          `**Ne zaman kullanılır:** ${f.whenToUse}`,
+          f.pitfall ? `**Dikkat:** ${f.pitfall}` : '',
+          refs ? `**Kaynak:** ${refs}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      };
+    }),
     workedExamples: guide.workedExamples.map((ex) => ({
       title: ex.title,
       problemMarkdown: `${ex.problemMarkdown}\n\n*Altın Çıkarım:* ${ex.takeaway}`,

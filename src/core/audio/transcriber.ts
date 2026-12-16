@@ -171,6 +171,8 @@ export async function transcribeLectureAudio(
   const chunkDurationSec = options.chunkDurationSec ?? DEFAULT_CHUNK_DURATION_SEC;
   const overlapSec = options.overlapSec ?? DEFAULT_OVERLAP_SEC;
   const chunkThresholdSec = options.chunkThresholdSec ?? DEFAULT_CHUNK_THRESHOLD_SEC;
+  const enableDenoiseFilter = options.audioDenoiseFilter ?? true;
+  const filterTag = enableDenoiseFilter ? 'dn' : 'raw';
   const vocabulary = (options.customVocabulary ?? []).slice(0, 1_000);
   const languageCodes = resolveLanguageCodes(options.languageHint);
 
@@ -194,7 +196,7 @@ export async function transcribeLectureAudio(
     for (const item of plan) {
       const chunkPath = path.join(
         options.chunksOutputDir,
-        `chunk-${String(item.chunkIndex).padStart(3, '0')}.m4a`,
+        `chunk-${String(item.chunkIndex).padStart(3, '0')}-${filterTag}.m4a`,
       );
       if (!fs.existsSync(chunkPath)) {
         await ffmpeg.splitChunk({
@@ -202,6 +204,7 @@ export async function transcribeLectureAudio(
           outputPath: chunkPath,
           startOffsetSec: item.startOffsetSec,
           durationSec: item.durationSec,
+          enableDenoiseFilter,
         });
       }
       chunkFiles.push({
@@ -236,14 +239,33 @@ export async function transcribeLectureAudio(
       );
     }
 
+    let singleFilePath = options.audioFilePath;
+    let singleMimeType = options.audioMimeType;
+
+    if (ffmpegAvailable && enableDenoiseFilter) {
+      fs.mkdirSync(options.chunksOutputDir, { recursive: true });
+      const filteredPath = path.join(options.chunksOutputDir, 'chunk-000-dn.m4a');
+      if (!fs.existsSync(filteredPath)) {
+        await ffmpeg.splitChunk({
+          inputPath: options.audioFilePath,
+          outputPath: filteredPath,
+          startOffsetSec: 0,
+          durationSec: 0,
+          enableDenoiseFilter: true,
+        });
+      }
+      singleFilePath = filteredPath;
+      singleMimeType = 'audio/mp4';
+    }
+
     chunkFiles.push({
       chunkIndex: 0,
       startOffsetSec: 0,
       durationSec: totalDurationSec,
       overlapSec: 0,
-      filePath: options.audioFilePath,
-      mimeType: options.audioMimeType,
-      sha256: sha256File(options.audioFilePath),
+      filePath: singleFilePath,
+      mimeType: singleMimeType,
+      sha256: sha256File(singleFilePath),
     });
   }
 
@@ -265,6 +287,7 @@ export async function transcribeLectureAudio(
       model,
       vocabHash,
       enableWordTimestamps,
+      enableDenoiseFilter: ffmpegAvailable ? enableDenoiseFilter : false,
     });
 
     const cached = options.readChunkCache(chunk.chunkIndex);

@@ -7,6 +7,7 @@ export const AppSettingsSchema = z.object({
   defaultSynthesisMode: z.enum(['fast', 'deep']).default('deep'),
   audioChunkMinutes: z.number().int().min(5).max(28).default(20),
   audioOverlapSec: z.number().int().min(0).max(60).default(18),
+  audioDenoiseFilter: z.boolean().default(true),
 });
 
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
@@ -100,6 +101,7 @@ export const SessionRecordSchema = z.object({
   title: z.string().min(1),
   languageHint: z.enum(['tr', 'en', 'mixed']).default('tr'),
   synthesisMode: z.enum(['fast', 'deep']).default('deep'),
+  audioDenoiseFilter: z.boolean().default(true),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   audio: UploadedAudioMetaSchema.nullable().default(null),
@@ -128,4 +130,5 @@ export interface CreateSessionInput {
   title: string;
   languageHint?: 'tr' | 'en' | 'mixed';
   synthesisMode?: SynthesisMode;
+  audioDenoiseFilter?: boolean;
 }

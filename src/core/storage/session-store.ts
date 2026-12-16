@@ -60,6 +60,7 @@ export interface SessionPaths {
   slidesDir: string;
   slidePagesDir: string;
   cacheDir: string;
+  preprocessedBoardsDir: string;
   transcriptChunksCacheDir: string;
   assetsDir: string;
   transcriptCache: string;
@@ -94,6 +95,7 @@ export class SessionStore {
       defaultSynthesisMode: 'deep',
       audioChunkMinutes: 20,
       audioOverlapSec: 18,
+      audioDenoiseFilter: true,
     });
   }
 
@@ -146,6 +148,7 @@ export class SessionStore {
       slidesDir,
       slidePagesDir: path.join(slidesDir, 'pages'),
       cacheDir,
+      preprocessedBoardsDir: path.join(cacheDir, 'preprocessed-boards'),
       transcriptChunksCacheDir: path.join(cacheDir, 'transcript-chunks'),
       assetsDir: path.join(root, 'assets'),
       transcriptCache: path.join(cacheDir, 'transcript.json'),
@@ -162,6 +165,7 @@ export class SessionStore {
     fs.mkdirSync(paths.slidesDir, { recursive: true });
     fs.mkdirSync(paths.slidePagesDir, { recursive: true });
     fs.mkdirSync(paths.cacheDir, { recursive: true });
+    fs.mkdirSync(paths.preprocessedBoardsDir, { recursive: true });
     fs.mkdirSync(paths.transcriptChunksCacheDir, { recursive: true });
     fs.mkdirSync(paths.assetsDir, { recursive: true });
   }
@@ -190,6 +194,7 @@ export class SessionStore {
       title,
       languageHint: input.languageHint ?? 'tr',
       synthesisMode: input.synthesisMode ?? settings.defaultSynthesisMode,
+      audioDenoiseFilter: input.audioDenoiseFilter ?? settings.audioDenoiseFilter,
       createdAt: now,
       updatedAt: now,
       audio: null,

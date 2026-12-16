@@ -26,6 +26,7 @@ export interface AudioFfmpegRunner {
     outputPath: string;
     startOffsetSec: number;
     durationSec: number;
+    enableDenoiseFilter?: boolean;
   }): Promise<void>;
 }
 
@@ -69,6 +70,7 @@ export interface TranscribeLectureOptions {
   chunkDurationSec?: number;
   overlapSec?: number;
   chunkThresholdSec?: number;
+  audioDenoiseFilter?: boolean;
   readChunkCache: (chunkIndex: number) => TranscriptChunkCache | null;
   writeChunkCache: (chunk: TranscriptChunkCache) => void;
   signal?: AbortSignal;

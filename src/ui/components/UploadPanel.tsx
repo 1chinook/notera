@@ -25,6 +25,8 @@ interface UploadPanelProps {
   health: HealthResponse | null;
   synthesisMode: SynthesisMode;
   onChangeSynthesisMode: (mode: SynthesisMode) => void;
+  audioDenoiseFilter: boolean;
+  onChangeAudioDenoiseFilter: (enabled: boolean) => void;
   onSessionUpdated: (session: SessionRecord) => void;
   onRunPipeline: (forceRefresh: boolean) => Promise<void>;
   isRunning: boolean;
@@ -53,6 +55,8 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
   health,
   synthesisMode,
   onChangeSynthesisMode,
+  audioDenoiseFilter,
+  onChangeAudioDenoiseFilter,
   onSessionUpdated,
   onRunPipeline,
   isRunning,
@@ -348,6 +352,19 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
+          <label
+            className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer"
+            title="ffmpeg kuruluysa amfi gürültü filtresi ve ses dengeleme uygular"
+          >
+            <input
+              type="checkbox"
+              checked={audioDenoiseFilter}
+              onChange={(e) => onChangeAudioDenoiseFilter(e.target.checked)}
+              className="rounded border-slate-700 bg-slate-950 text-emerald-500"
+            />
+            <span>Amfi ses temizleme filtresi</span>
+          </label>
+
           <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
             <input
               type="checkbox"

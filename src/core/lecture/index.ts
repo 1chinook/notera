@@ -1,6 +1,7 @@
 export {
   DerivationSchema,
   DerivationStepSchema,
+  DiscrepancySchema,
   LECTURE_GUIDE_JSON_SCHEMA,
   LectureConceptSchema,
   LectureFormulaSchema,
@@ -9,14 +10,26 @@ export {
   LectureSectionSchema,
   LectureSelfTestSchema,
   LectureWorkedExampleSchema,
+  MathIssueKindSchema,
+  MathItemStatusSchema,
+  MathItemVerificationSchema,
+  MathVerificationIssueSchema,
+  MathVerificationReportSchema,
   ProfessorHighlightSchema,
-  SourceRefSchema,
+  SourceTagSchema,
   lectureGuideToObsidianInput,
+  parseAudioTimestampSec,
   parseLectureGuideDocument,
+  type DiscrepancyItem,
   type LectureGuideDocument,
   type LectureObsidianConversionMeta,
   type LectureSection,
-  type SourceRef,
+  type MathIssueKind,
+  type MathItemStatus,
+  type MathItemVerification,
+  type MathVerificationIssue,
+  type MathVerificationReport,
+  type SourceTag,
 } from './guide-schema.js';
 
 export {
@@ -52,3 +65,10 @@ export {
 } from './cache-schemas.js';
 
 export { extractDomainVocabulary } from './vocabulary.js';
+
+export {
+  countCriticalMathIssues,
+  extractLatexFromMarkdown,
+  splitTopLevelEqualities,
+  verifyLectureGuideMath,
+} from './math-verifier.js';

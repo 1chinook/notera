@@ -9,8 +9,10 @@ import {
   type TranscribeClientLike,
 } from '../audio/index.js';
 import {
+  BOARD_PREPROCESS_VERSION,
   createAutoGeminiRecognizer,
   mergeNoteDocuments,
+  preprocessBoardImage,
   type BoardRecognizer,
 } from '../board-ocr/index.js';
 import { exportLectureToObsidian } from '../export/obsidian.js';
@@ -53,6 +55,7 @@ export type PipelineStageName = 'boards' | 'slides' | 'transcript' | 'guide';
 export interface PipelineDependencies {
   apiKey?: string;
   boardRecognizer?: BoardRecognizer;
+  preprocessBoard?: typeof preprocessBoardImage;
   slidesClient?: SlidesAnalyzerClientLike;
   transcribeClient?: TranscribeClientLike;
   synthesisClient?: SynthesisClientLike;
@@ -63,6 +66,7 @@ export interface PipelineDependencies {
 
 export interface RunPipelineOptions {
   synthesisMode?: SynthesisMode;
+  audioDenoiseFilter?: boolean;
   forceStages?: readonly PipelineStageName[];
   signal?: AbortSignal;
 }
@@ -195,13 +199,25 @@ export async function runSessionPipeline(
   }
 
   const resolved = resolveDependencies(deps);
+  const preprocessBoard = deps.preprocessBoard ?? preprocessBoardImage;
   const settings = store.getSettings();
   const synthesisMode = options.synthesisMode ?? session.synthesisMode;
+  const audioDenoiseFilter =
+    options.audioDenoiseFilter ??
+    session.audioDenoiseFilter ??
+    settings.audioDenoiseFilter;
   const forceSet = new Set<PipelineStageName>(options.forceStages ?? []);
   const paths = store.getSessionPaths(sessionId);
 
-  if (session.synthesisMode !== synthesisMode) {
-    session = store.saveSession({ ...session, synthesisMode });
+  if (
+    session.synthesisMode !== synthesisMode ||
+    session.audioDenoiseFilter !== audioDenoiseFilter
+  ) {
+    session = store.saveSession({
+      ...session,
+      synthesisMode,
+      audioDenoiseFilter,
+    });
   }
 
   const cacheHits: Record<PipelineStageName, boolean> = {
@@ -245,6 +261,7 @@ export async function runSessionPipeline(
       courseName: session!.courseName,
       languageHint: session!.languageHint,
       recognizerId: resolved.boardRecognizer.id,
+      preprocessVersion: BOARD_PREPROCESS_VERSION,
     });
 
     const cached = store.readBoardsCache(sessionId);
@@ -289,11 +306,14 @@ export async function runSessionPipeline(
         }
 
         const filePath = resolveInsideDir(paths.boardsDir, board.storedName);
-        const imageBase64 = fs.readFileSync(filePath).toString('base64');
+        const preprocessed = await preprocessBoard(filePath, {
+          cacheDir: paths.preprocessedBoardsDir,
+          cacheKey: `${board.sha256}-${BOARD_PREPROCESS_VERSION}`,
+        });
         const res = await resolved.boardRecognizer.recognize(
           {
-            imageBase64,
-            mimeType: board.mimeType,
+            imageBase64: preprocessed.base64,
+            mimeType: preprocessed.mimeType,
             hintLanguage: session!.languageHint,
             courseHint: session!.courseName,
           },
@@ -487,6 +507,7 @@ export async function runSessionPipeline(
       vocabulary,
       chunkMinutes: settings.audioChunkMinutes,
       overlapSec: settings.audioOverlapSec,
+      audioDenoiseFilter,
     });
 
     const cachedTranscript = store.readTranscriptCache(sessionId);
@@ -526,6 +547,7 @@ export async function runSessionPipeline(
             customVocabulary: vocabulary,
             chunkDurationSec: settings.audioChunkMinutes * 60,
             overlapSec: settings.audioOverlapSec,
+            audioDenoiseFilter,
             readChunkCache: (idx) =>
               forceSet.has('transcript')
                 ? null

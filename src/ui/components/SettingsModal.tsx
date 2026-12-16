@@ -21,6 +21,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [defaultMode, setDefaultMode] = useState(settings.defaultSynthesisMode);
   const [chunkMinutes, setChunkMinutes] = useState(settings.audioChunkMinutes);
   const [overlapSec, setOverlapSec] = useState(settings.audioOverlapSec);
+  const [audioDenoiseFilter, setAudioDenoiseFilter] = useState(
+    settings.audioDenoiseFilter,
+  );
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -33,6 +36,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         defaultSynthesisMode: defaultMode,
         audioChunkMinutes: chunkMinutes,
         audioOverlapSec: overlapSec,
+        audioDenoiseFilter,
       });
       onClose();
     } finally {
@@ -127,6 +131,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
           </div>
+
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 cursor-pointer">
+            <div>
+              <p className="text-xs font-medium text-slate-200">
+                Amfi ses temizleme filtresi
+              </p>
+              <p className="text-[11px] text-slate-400">
+                ffmpeg ile dip gürültüsünü azaltır ve ses seviyesini dengeler (16 kHz mono).
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={audioDenoiseFilter}
+              onChange={(e) => setAudioDenoiseFilter(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-700 bg-slate-900 text-indigo-500"
+            />
+          </label>
 
           {health && (
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-[11px] text-slate-400 flex items-center justify-between">

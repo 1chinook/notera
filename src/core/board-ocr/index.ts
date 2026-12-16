@@ -79,3 +79,10 @@ export {
   parseRunsFromText,
   serializeRuns,
 } from './merge.js';
+
+export {
+  BOARD_PREPROCESS_VERSION,
+  preprocessBoardImage,
+  type BoardPreprocessOptions,
+  type PreprocessedBoardImage,
+} from './preprocess.js';

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import sharp from 'sharp';
 import {
   computeChunkPlan,
   mergeChunkTranscripts,
@@ -67,7 +68,7 @@ function createSampleGuideJson(overrides?: Partial<LectureGuideDocument>): strin
         plainExplanation: 'Bir vektörün dönüşüm sonrası kaç kat uzadığını gösteren skaler.',
         formalDefinitionLatex: 'A\\mathbf{v} = \\lambda\\mathbf{v}',
         intuitionAnalogy: 'Esnek bir lastiği yalnız tek bir doğrultuda çekmek gibi.',
-        sources: [{ kind: 'board', boardId: 'brd-1', boardIndex: 1 }],
+        sources: [{ type: 'board', ref: 'Tahta #1' }],
       },
     ],
     sections: [
@@ -98,7 +99,7 @@ function createSampleGuideJson(overrides?: Partial<LectureGuideDocument>): strin
           question: 'Sıfır vektörü özvektör kabul edilir mi?',
           answer: 'Hayır, $\\mathbf{v} \\neq \\mathbf{0}$ şartı vardır.',
         },
-        sources: [{ kind: 'audio', startSec: 0, endSec: 600 }],
+        sources: [{ type: 'audio', ref: 'Ses 00:00' }],
       },
     ],
     formulaSheet: [
@@ -108,6 +109,7 @@ function createSampleGuideJson(overrides?: Partial<LectureGuideDocument>): strin
         meaning: 'Özdeğerlerin kök olarak bulunduğu polinom denklemi.',
         whenToUse: 'Matrisin özdeğerlerini bulurken.',
         pitfall: 'Birim matrisi çarpmayı unutmayın.',
+        sources: [{ type: 'board', ref: 'Tahta #1' }],
       },
     ],
     workedExamples: [
@@ -117,7 +119,7 @@ function createSampleGuideJson(overrides?: Partial<LectureGuideDocument>): strin
         steps: ['$(2 - \\lambda)(5 - \\lambda) = 0$'],
         finalAnswer: '$\\lambda_1 = 2, \\lambda_2 = 5$',
         takeaway: 'Köşegen matrislerin özdeğerleri doğrudan köşegen elemanlarıdır.',
-        sources: [{ kind: 'slide', pageNumber: 1 }],
+        sources: [{ type: 'slide', ref: 'Slayt s. 1' }],
       },
     ],
     selfTestQuestions: [
@@ -128,6 +130,7 @@ function createSampleGuideJson(overrides?: Partial<LectureGuideDocument>): strin
         difficulty: 'temel',
       },
     ],
+    discrepancies: [],
     gapsAndWarnings: [],
     ...overrides,
   };
@@ -387,9 +390,20 @@ describe('chalk-cast Stage 2 pipeline, audio chunking, cache & API', () => {
     const course = store.createCourse({ name: 'Lineer Cebir' });
     const session = store.createSession({ courseId: course.id, title: 'Özdeğerler' });
 
+    const png1 = await sharp({
+      create: { width: 64, height: 48, channels: 3, background: { r: 245, g: 245, b: 245 } },
+    })
+      .png()
+      .toBuffer();
+    const png2 = await sharp({
+      create: { width: 80, height: 48, channels: 3, background: { r: 230, g: 235, b: 240 } },
+    })
+      .png()
+      .toBuffer();
+
     // Upload audio, 1 board, and 1 rendered slide page
     store.saveAudioUpload(session.id, 'ders.m4a', 'audio/mp4', Buffer.from('audio-1'));
-    store.saveBoardUpload(session.id, 'b1.png', 'image/png', Buffer.from('board-1'));
+    store.saveBoardUpload(session.id, 'b1.png', 'image/png', png1);
     store.saveRenderedSlidePages(session.id, '1', [
       {
         pageNumber: 1,
@@ -509,7 +523,7 @@ describe('chalk-cast Stage 2 pipeline, audio chunking, cache & API', () => {
     expect(counts).toEqual({ boards: 1, slides: 1, transcribe: 1, synthesis: 1 });
 
     // Add a 2nd board -> only new board OCR + guide re-run (slides & transcript stay cached!)
-    store.saveBoardUpload(session.id, 'b2.png', 'image/png', Buffer.from('board-2'));
+    store.saveBoardUpload(session.id, 'b2.png', 'image/png', png2);
     const run3 = await runSessionPipeline(store, session.id, deps, {
       synthesisMode: 'fast',
     });
@@ -596,7 +610,12 @@ describe('chalk-cast Stage 2 pipeline, audio chunking, cache & API', () => {
       expect(sesRes.statusCode).toBe(201);
       const sessionId = sesRes.json().id as string;
 
-      store.saveBoardUpload(sessionId, 't1.png', 'image/png', Buffer.from('img-bytes'));
+      const pngBuf = await sharp({
+        create: { width: 64, height: 48, channels: 3, background: { r: 240, g: 240, b: 240 } },
+      })
+        .png()
+        .toBuffer();
+      store.saveBoardUpload(sessionId, 't1.png', 'image/png', pngBuf);
 
       const runRes = await app.inject({
         method: 'POST',
