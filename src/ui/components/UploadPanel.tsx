@@ -32,22 +32,13 @@ interface UploadPanelProps {
   isRunning: boolean;
 }
 
-const STATUS_BADGES: Record<StageStatus, { label: string; cls: string }> = {
-  idle: { label: 'Bekliyor', cls: 'bg-slate-800 text-slate-300 border-slate-700' },
-  running: {
-    label: 'Çalışıyor',
-    cls: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
-  },
-  completed: {
-    label: 'Tamamlandı',
-    cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-  },
-  cached: {
-    label: 'Önbellekten',
-    cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
-  },
-  skipped: { label: 'Atlandı', cls: 'bg-slate-800/70 text-slate-400 border-slate-700' },
-  failed: { label: 'Hata', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+const STATUS_LABELS: Record<StageStatus, { label: string; cls: string }> = {
+  idle: { label: 'Bekliyor', cls: 'text-[#525B6B]' },
+  running: { label: 'Çalışıyor', cls: 'text-[#153EFF]' },
+  completed: { label: 'Hazır', cls: 'text-[#153EFF]' },
+  cached: { label: 'Önbellekten', cls: 'text-[#153EFF]' },
+  skipped: { label: 'Atlandı', cls: 'text-[#525B6B]' },
+  failed: { label: 'Hata', cls: 'text-[#92400E]' },
 };
 
 export const UploadPanel: React.FC<UploadPanelProps> = ({
@@ -70,7 +61,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setErrorMsg(null);
-    setUploading('Ses dosyası yükleniyor...');
+    setUploading('Ses dosyası yükleniyor…');
     try {
       const updated = await api.uploadAudio(session.id, file);
       onSessionUpdated(updated);
@@ -86,7 +77,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
     const files = e.target.files ? Array.from(e.target.files) : [];
     if (files.length === 0) return;
     setErrorMsg(null);
-    setUploading(`${files.length} tahta fotoğrafı yükleniyor...`);
+    setUploading(`${files.length} tahta fotoğrafı yükleniyor…`);
     try {
       const updated = await api.uploadBoards(session.id, files);
       onSessionUpdated(updated);
@@ -102,7 +93,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setErrorMsg(null);
-    setUploading('PDF yükleniyor ve sayfalar işleniyor...');
+    setUploading('PDF yükleniyor ve sayfalar işleniyor…');
     try {
       ensurePdfWorkerConfigured();
       await api.uploadSlidesPdf(session.id, file, pageRange);
@@ -146,76 +137,84 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
     session.boards.length > 0 ||
     (session.slides?.renderedPages.length ?? 0) > 0;
 
+  const uiPort =
+    typeof window !== 'undefined' && window.location.port
+      ? window.location.port
+      : '3004';
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-[#0D0F14]">
+      <div className="space-y-1.5 border-b border-[#D8E2F8] pb-4">
+        <p className="text-xs font-semibold text-[#153EFF]">{session.courseName}</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#0D0F14]">
+          {session.title}
+        </h1>
+        <p className="text-xs text-[#525B6B] leading-relaxed">
+          Ses kaydı, tahta fotoğrafları veya ders PDF&apos;ini yükleyip ders anlatımını oluşturun.
+        </p>
+      </div>
+
       {health && health.lanUrls.length > 0 && (
-        <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Smartphone className="h-5 w-5 text-indigo-300 shrink-0" />
-            <div className="text-xs sm:text-sm">
-              <span className="font-medium text-indigo-200">
-                Telefondan Yerel Ağ Yüklemesi:
-              </span>{' '}
-              <span className="text-slate-300">
+        <div className="border-l-2 border-[#153EFF] bg-[#F7FAFF] px-4 py-3 space-y-1">
+          <div className="flex items-start gap-2.5 text-xs">
+            <Smartphone className="h-4 w-4 text-[#153EFF] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1 min-w-0">
+              <p className="font-bold text-[#0D0F14]">Telefondan Yerel Ağ Yüklemesi</p>
+              <p className="text-[#525B6B] break-words">
                 Aynı Wi-Fi ağında telefon tarayıcısından{' '}
                 {health.lanUrls.map((u) => (
                   <code
                     key={u}
-                    className="mx-1 rounded bg-slate-900 px-1.5 py-0.5 text-indigo-300"
+                    translate="no"
+                    className="font-mono-tech text-[#153EFF] break-all mr-1"
                   >
-                    {u.replace(`:${health.port}`, ':5173')}
+                    {u.replace(`:${health.port}`, `:${uiPort}`)}
                   </code>
                 ))}{' '}
                 adresini açıp ses ve tahta fotoğrafı gönderebilirsiniz.
-              </span>
+              </p>
+              <p className="text-[11px] text-[#525B6B]">
+                ffmpeg: {health.ffmpegAvailable ? 'Hazır (20 dk parçalama)' : 'Yok (tek parça)'}
+              </p>
             </div>
           </div>
-          <span className="text-xs text-slate-400">
-            ffmpeg: {health.ffmpegAvailable ? 'Hazır (20 dk parçalama)' : 'Yok (tek parça)'}
-          </span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">
+        <div role="alert" className="border-l-2 border-[#92400E] bg-[#FFFBEB] px-4 py-3 text-xs text-[#0D0F14]">
           {errorMsg}
         </div>
       )}
 
       {uploading && (
-        <div className="rounded-xl border border-sky-500/40 bg-sky-950/30 px-4 py-3 text-sm text-sky-200 flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          {uploading}
+        <div aria-live="polite" className="border-l-2 border-[#153EFF] bg-[#F2F7FF] px-4 py-3 text-xs text-[#153EFF] flex items-center gap-2 font-medium">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <span>{uploading}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Audio card */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-emerald-300 font-medium text-sm">
-                <Mic className="h-4 w-4" />
-                <span>Ders Ses Kaydı</span>
-              </div>
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full border ${STATUS_BADGES[session.stages.transcript.status].cls}`}
-              >
-                {STATUS_BADGES[session.stages.transcript.status].label}
+      {/* Clean horizontal sections for Audio, Boards, PDF (no card clutter) */}
+      <div className="divide-y divide-[#D8E2F8] border-t border-b border-[#D8E2F8]">
+        {/* Audio */}
+        <div className="py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0D0F14]">
+              <Mic className="h-3.5 w-3.5 text-[#153EFF]" aria-hidden="true" />
+              <span>Ders Ses Kaydı</span>
+              <span className={`font-semibold ${STATUS_LABELS[session.stages.transcript.status].cls}`}>
+                · {STATUS_LABELS[session.stages.transcript.status].label}
               </span>
             </div>
             {session.audio ? (
-              <div className="text-xs text-slate-300 space-y-1">
-                <p className="font-medium truncate">{session.audio.fileName}</p>
-                <p className="text-slate-400">{formatBytes(session.audio.sizeBytes)}</p>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400">
-                .m4a, .mp3, .wav veya .ogg formatında ders kaydı yükleyin.
+              <p className="text-xs text-[#525B6B] truncate">
+                {session.audio.fileName} ({formatBytes(session.audio.sizeBytes)})
               </p>
+            ) : (
+              <p className="text-xs text-[#525B6B]">.m4a, .mp3, .wav veya .ogg ses dosyası seçin.</p>
             )}
           </div>
-          <label className="cursor-pointer inline-flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 transition">
+          <label className="cursor-pointer border border-[#153EFF] bg-white hover:bg-[#153EFF] hover:text-white text-[#153EFF] px-3 py-1.5 text-xs font-semibold transition-colors">
             {session.audio ? 'Ses Kaydını Değiştir' : 'Ses Dosyası Seç'}
             <input
               type="file"
@@ -227,38 +226,23 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
           </label>
         </div>
 
-        {/* Boards card */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-amber-300 font-medium text-sm">
-                <Camera className="h-4 w-4" />
-                <span>Tahta Fotoğrafları</span>
-              </div>
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full border ${STATUS_BADGES[session.stages.boards.status].cls}`}
-              >
-                {STATUS_BADGES[session.stages.boards.status].label}
+        {/* Boards */}
+        <div className="py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0D0F14]">
+              <Camera className="h-3.5 w-3.5 text-[#153EFF]" aria-hidden="true" />
+              <span>Tahta Fotoğrafları ({session.boards.length})</span>
+              <span className={`font-semibold ${STATUS_LABELS[session.stages.boards.status].cls}`}>
+                · {STATUS_LABELS[session.stages.boards.status].label}
               </span>
             </div>
-            {session.boards.length > 0 ? (
-              <div className="grid grid-cols-3 gap-1.5 pt-1">
-                {session.boards.slice(0, 6).map((b) => (
-                  <img
-                    key={b.id}
-                    src={`/api/sessions/${session.id}/files/boards/${encodeURIComponent(b.storedName)}`}
-                    alt={`Tahta ${b.orderIndex}`}
-                    className="h-14 w-full object-cover rounded-lg border border-slate-700"
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400">
-                Tahta fotoğrafları EXIF zamanına göre otomatik sıralanır.
-              </p>
-            )}
+            <p className="text-xs text-[#525B6B]">
+              {session.boards.length > 0
+                ? `${session.boards.length} fotoğraf EXIF sırasıyla hazır.`
+                : 'Tahta fotoğrafları EXIF zamanına göre otomatik sıralanır.'}
+            </p>
           </div>
-          <label className="cursor-pointer inline-flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 transition">
+          <label className="cursor-pointer border border-[#153EFF] bg-white hover:bg-[#153EFF] hover:text-white text-[#153EFF] px-3 py-1.5 text-xs font-semibold transition-colors">
             Fotoğraf Ekle ({session.boards.length})
             <input
               type="file"
@@ -271,134 +255,131 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
           </label>
         </div>
 
-        {/* Slides PDF card */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between space-y-3">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sky-300 font-medium text-sm">
-                <FileText className="h-4 w-4" />
+        {/* PDF Slides */}
+        <div className="py-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0D0F14]">
+                <FileText className="h-3.5 w-3.5 text-[#153EFF]" aria-hidden="true" />
                 <span>Ders PDF / Slayt</span>
+                <span className={`font-semibold ${STATUS_LABELS[session.stages.slides.status].cls}`}>
+                  · {STATUS_LABELS[session.stages.slides.status].label}
+                </span>
               </div>
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full border ${STATUS_BADGES[session.stages.slides.status].cls}`}
-              >
-                {STATUS_BADGES[session.stages.slides.status].label}
-              </span>
+              {session.slides && (
+                <p className="text-xs text-[#525B6B] truncate">
+                  {session.slides.fileName} · {session.slides.renderedPages.length} sayfa hazır
+                </p>
+              )}
             </div>
-            <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                Sayfa Aralığı (örn. 1-12, 15)
-              </label>
+            <label className="cursor-pointer border border-[#153EFF] bg-white hover:bg-[#153EFF] hover:text-white text-[#153EFF] px-3 py-1.5 text-xs font-semibold transition-colors">
+              {session.slides ? 'PDF Güncelle' : 'PDF Seç'}
               <input
-                type="text"
-                value={pageRange}
-                onChange={(e) => setPageRange(e.target.value)}
-                placeholder="1-12"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500"
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                onChange={handlePdfChange}
+                disabled={Boolean(uploading) || isRunning}
               />
-            </div>
-            {session.slides && (
-              <p className="text-xs text-slate-300 truncate">
-                {session.slides.fileName} · {session.slides.renderedPages.length} sayfa hazır
-              </p>
-            )}
+            </label>
           </div>
-          <label className="cursor-pointer inline-flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 transition">
-            {session.slides ? 'PDF Güncelle' : 'PDF Seç'}
+
+          <div className="flex items-center gap-2 text-xs">
+            <label htmlFor="pdf-page-range" className="text-[#525B6B] shrink-0">
+              Sayfa Aralığı:
+            </label>
             <input
-              type="file"
-              accept="application/pdf"
-              className="hidden"
-              onChange={handlePdfChange}
-              disabled={Boolean(uploading) || isRunning}
+              id="pdf-page-range"
+              type="text"
+              value={pageRange}
+              onChange={(e) => setPageRange(e.target.value)}
+              placeholder="1-12"
+              className="w-32 border-b border-[#D8E2F8] bg-transparent px-1 py-0.5 text-xs text-[#0D0F14] focus:border-[#153EFF] focus:outline-none"
             />
-          </label>
+          </div>
         </div>
       </div>
 
       {/* Synthesis Mode & Run Controls */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="space-y-4">
         <div className="space-y-2">
-          <div className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
-            <Cpu className="h-3.5 w-3.5" />
-            <span>Sentez Modeli Seçimi</span>
+          <div className="text-xs font-bold text-[#0D0F14] flex items-center gap-1.5">
+            <Cpu className="h-3.5 w-3.5 text-[#153EFF]" aria-hidden="true" />
+            <span>Sentez Modeli</span>
           </div>
-          <div className="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+          <div className="inline-flex border border-[#D8E2F8] bg-white">
             <button
               type="button"
               onClick={() => onChangeSynthesisMode('deep')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-colors ${
                 synthesisMode === 'deep'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#153EFF] text-white'
+                  : 'text-[#525B6B] hover:text-[#0D0F14]'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              Derin (gemini-4-neon)
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Derin (gemini-4-neon)</span>
             </button>
             <button
               type="button"
               onClick={() => onChangeSynthesisMode('fast')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border-l border-[#D8E2F8] transition-colors ${
                 synthesisMode === 'fast'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#153EFF] text-white'
+                  : 'text-[#525B6B] hover:text-[#0D0F14]'
               }`}
             >
-              <Zap className="h-3.5 w-3.5" />
-              Hızlı (gemini-4-hydrogen)
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Hızlı (gemini-4-hydrogen)</span>
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
-          <label
-            className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer"
-            title="ffmpeg kuruluysa amfi gürültü filtresi ve ses dengeleme uygular"
-          >
+        <div className="flex flex-col gap-2 text-xs text-[#0D0F14]">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={audioDenoiseFilter}
               onChange={(e) => onChangeAudioDenoiseFilter(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-950 text-emerald-500"
+              className="accent-[#153EFF]"
             />
             <span>Amfi ses temizleme filtresi</span>
           </label>
 
-          <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={forceRefresh}
               onChange={(e) => setForceRefresh(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-950 text-indigo-500"
+              className="accent-[#153EFF]"
             />
-            <RefreshCw className="h-3.5 w-3.5 text-slate-400" />
-            Önbelleği Yoksay
+            <RefreshCw className="h-3.5 w-3.5 text-[#525B6B]" aria-hidden="true" />
+            <span>Önbelleği yoksay</span>
           </label>
-
-          <button
-            type="button"
-            disabled={!hasAnyInput || isRunning || Boolean(uploading)}
-            onClick={() => onRunPipeline(forceRefresh)}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition"
-          >
-            {isRunning ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                İşleniyor...
-              </>
-            ) : (
-              <>
-                <Play className="h-4 w-4" />
-                Dersi İşle ve Anlat
-              </>
-            )}
-          </button>
         </div>
+
+        <button
+          type="button"
+          disabled={!hasAnyInput || isRunning || Boolean(uploading)}
+          onClick={() => onRunPipeline(forceRefresh)}
+          className="w-full inline-flex items-center justify-center gap-2 bg-[#153EFF] hover:bg-[#0F31D9] disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-xs font-semibold text-white transition-colors"
+        >
+          {isRunning ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>İşleniyor…</span>
+            </>
+          ) : (
+            <>
+              <Play className="h-4 w-4" aria-hidden="true" />
+              <span>Dersi İşle ve Anlat</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Stage summary row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+      <div className="grid grid-cols-2 gap-3 text-xs border-t border-[#D8E2F8] pt-4">
         {(['boards', 'slides', 'transcript', 'guide'] as const).map((stage) => {
           const info = session.stages[stage];
           const titles = {
@@ -408,18 +389,15 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
             guide: 'Ders Anlatımı',
           };
           return (
-            <div
-              key={stage}
-              className="rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 flex items-center justify-between gap-2"
-            >
-              <div className="truncate">
-                <p className="text-slate-400">{titles[stage]}</p>
-                <p className="text-slate-200 truncate">
-                  {info.detail || info.error || STATUS_BADGES[info.status].label}
+            <div key={stage} className="border-l-2 border-[#D8E2F8] pl-2.5 py-0.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[#525B6B]">{titles[stage]}</p>
+                <p className="text-[#0D0F14] font-medium truncate">
+                  {info.detail || info.error || STATUS_LABELS[info.status].label}
                 </p>
               </div>
               {info.status === 'completed' || info.status === 'cached' ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#153EFF] shrink-0" aria-hidden="true" />
               ) : null}
             </div>
           );

@@ -1,3 +1,121 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --aydinger-paper: #ffffff;
+  --aydinger-grid-bg: #f2f7ff;
+  --aydinger-blue: #153eff;
+  --aydinger-ink: #0d0f14;
+  --aydinger-muted: #525b6b;
+  --aydinger-hairline: #d8e2f8;
+  --aydinger-crimson: #e63b1f;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid #153eff;
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+}
+
+/* Light ice-blue millimeter graph paper (10px fine + 50px major lines) */
+.aydinger-grid {
+  background-color: #f2f7ff;
+  background-image:
+    linear-gradient(to right, rgba(21, 62, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(21, 62, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(to right, rgba(21, 62, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(21, 62, 255, 0.065) 1px, transparent 1px);
+  background-size:
+    50px 50px,
+    50px 50px,
+    10px 10px,
+    10px 10px;
+}
+
+.font-hand {
+  font-family: 'Caveat', 'Segoe Script', 'Comic Sans MS', cursive;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.writing-vertical-rl {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+/* Clean architectural light scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(21, 62, 255, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(21, 62, 255, 0.42);
+}
+
+/* Prevent wide KaTeX equations/matrices from overflowing mobile or narrow reading columns */
+.notera-prose .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 0.45rem 0;
+  margin: 0.75rem 0;
+}
+
+.notera-prose .katex-display > .katex {
+  white-space: nowrap;
+}
+
+.notera-prose .katex {
+  max-width: 100%;
+}

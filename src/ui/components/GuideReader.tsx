@@ -1,16 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
-  Download,
   GitCompare,
   HelpCircle,
   Lightbulb,
-  Loader2,
   ShieldAlert,
   ShieldCheck,
   Volume2,
@@ -23,76 +20,76 @@ import {
 } from '../../core/lecture/guide-schema.js';
 import type { SessionRecord } from '../../core/storage/types.js';
 import { FormulaBlock, MathText } from '../math/index.js';
+import { formatTimeClock } from '../utils/workspace.js';
 
-interface GuideReaderProps {
+export interface GuideReaderProps {
   session: SessionRecord;
   guide: LectureGuideDocument;
-  onExportObsidian: () => Promise<void>;
-  isExporting: boolean;
-  exportMessage: string | null;
+  onSeekAudio?: (seconds: number) => void;
+  onSelectSource?: (source: SourceTag, contextTitle?: string) => void;
 }
 
 const HIGHLIGHT_STYLES = {
   exam_hint: {
     label: 'Sınav İpucu',
-    cls: 'border-amber-500/40 bg-amber-950/30 text-amber-200',
+    cls: 'border-l-2 border-[#153EFF] bg-[#F7FAFF] text-[#0D0F14]',
   },
   common_mistake: {
     label: 'Dikkat / Sık Hata',
-    cls: 'border-rose-500/40 bg-rose-950/30 text-rose-200',
+    cls: 'border-l-2 border-[#0D0F14] bg-[#F9FAFB] text-[#0D0F14]',
   },
   emphasis: {
     label: 'Hoca Vurgusu',
-    cls: 'border-indigo-500/40 bg-indigo-950/30 text-indigo-200',
+    cls: 'border-l-2 border-[#153EFF] bg-white text-[#0D0F14]',
   },
   aside: {
     label: 'Yan Not',
-    cls: 'border-slate-700 bg-slate-900/70 text-slate-300',
+    cls: 'border-l-2 border-[#D8E2F8] bg-white text-[#525B6B]',
   },
 } as const;
 
-const SOURCE_BADGE_STYLES: Record<SourceTag['type'], string> = {
-  audio: 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300',
-  board: 'border-amber-500/40 bg-amber-950/40 text-amber-300',
-  slide: 'border-sky-500/40 bg-sky-950/40 text-sky-300',
-  derived_step: 'border-violet-500/40 bg-violet-950/40 text-violet-300',
-};
-
 const SourceBadgeList: React.FC<{
   sources: readonly SourceTag[];
+  contextTitle: string;
   hasAudio: boolean;
-  onSeekAudio: (sec: number) => void;
-}> = ({ sources, hasAudio, onSeekAudio }) => {
+  onSeekAudio?: (sec: number) => void;
+  onSelectSource?: (source: SourceTag, contextTitle?: string) => void;
+}> = ({ sources, contextTitle, hasAudio, onSeekAudio, onSelectSource }) => {
   if (!sources || sources.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
       {sources.map((src, idx) => {
         const tsSec =
           src.type === 'audio' ? parseAudioTimestampSec(src.ref) : undefined;
-        const canSeek = tsSec !== undefined && hasAudio;
-        const cls = `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${SOURCE_BADGE_STYLES[src.type]}`;
-
-        if (canSeek) {
-          return (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => onSeekAudio(tsSec)}
-              title="Ses kaydında bu ana atla"
-              className={`${cls} hover:brightness-125 cursor-pointer transition`}
-            >
-              <Volume2 className="h-3 w-3" />
-              <span>{src.ref}</span>
-            </button>
-          );
-        }
+        const canSeek = tsSec !== undefined && hasAudio && Boolean(onSeekAudio);
+        const label =
+          src.type === 'derived_step' ? `Ara Adım: ${src.ref}` : src.ref;
 
         return (
-          <span key={idx} className={cls}>
-            {src.type === 'derived_step' ? 'Ara Adım: ' : ''}
-            {src.ref}
-          </span>
+          <button
+            key={idx}
+            type="button"
+            onClick={() => {
+              if (canSeek && tsSec !== undefined) {
+                onSeekAudio?.(tsSec);
+              }
+              onSelectSource?.(src, contextTitle);
+            }}
+            title={
+              canSeek
+                ? 'Ses kaydında bu ana atla ve kaynağı incele'
+                : 'Tahta/Kaynaklar sekmesinde kaynağı incele'
+            }
+            className={`inline-flex items-center gap-1 border-b pb-0.5 font-medium transition-colors cursor-pointer ${
+              src.type === 'derived_step'
+                ? 'border-dashed border-[#525B6B] text-[#525B6B] hover:text-[#153EFF] hover:border-[#153EFF]'
+                : 'border-[#153EFF]/45 text-[#153EFF] hover:border-[#153EFF] hover:text-[#0F31D9]'
+            }`}
+          >
+            {src.type === 'audio' && <Volume2 className="h-3 w-3 shrink-0" aria-hidden="true" />}
+            <span>{label}</span>
+          </button>
         );
       })}
     </div>
@@ -108,9 +105,9 @@ const VerificationBadge: React.FC<{
     return (
       <span
         title={`${verification.verifiedCount} sembolik eşitlik doğrulandı`}
-        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/40 px-2 py-0.5 text-[11px] font-medium text-emerald-300"
+        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#153EFF]"
       >
-        <ShieldCheck className="h-3 w-3" />
+        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
         <span>✓ Sembolik doğrulandı</span>
       </span>
     );
@@ -120,9 +117,9 @@ const VerificationBadge: React.FC<{
   return (
     <span
       title={verification.issues.map((i) => i.message).join(' | ')}
-      className="inline-flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-950/40 px-2 py-0.5 text-[11px] font-medium text-amber-200"
+      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#92400E] border-b border-[#92400E]/40"
     >
-      <ShieldAlert className="h-3 w-3" />
+      <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
       <span>⚠ Kontrol et</span>
       <span className="sr-only">{firstMsg}</span>
     </span>
@@ -132,104 +129,66 @@ const VerificationBadge: React.FC<{
 export const GuideReader: React.FC<GuideReaderProps> = ({
   session,
   guide,
-  onExportObsidian,
-  isExporting,
-  exportMessage,
+  onSeekAudio,
+  onSelectSource,
 }) => {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [revealedChecks, setRevealedChecks] = useState<Record<number, boolean>>({});
   const [revealedExamples, setRevealedExamples] = useState<Record<number, boolean>>({});
 
-  const seekAudio = (seconds: number) => {
-    if (!audioRef.current) return;
-    audioRef.current.currentTime = Math.max(0, seconds);
-    void audioRef.current.play();
-  };
-
-  const audioUrl = session.audio
-    ? `/api/sessions/${session.id}/files/audio/${encodeURIComponent(session.audio.storedName)}`
-    : null;
-
+  const hasAudio = Boolean(session.audio);
   const itemStatuses = guide.mathVerification?.itemStatuses ?? {};
+  const totalSections = guide.sections.length;
 
   return (
-    <div className="space-y-6">
-      {/* Header & Manual Obsidian Export */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs text-indigo-300">
-            <BookOpen className="h-4 w-4" />
-            <span>{guide.meta.courseName}</span>
-            <span>·</span>
-            <Clock className="h-3.5 w-3.5" />
-            <span>~{guide.meta.estimatedReadMinutes} dk okuma</span>
-          </div>
-          <h2 className="text-xl font-bold text-slate-100">{guide.meta.lectureTitle}</h2>
-          {guide.meta.prerequisites.length > 0 && (
-            <p className="text-xs text-slate-400">
-              Ön Bilgiler: {guide.meta.prerequisites.join(' · ')}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col items-end gap-2">
-          <button
-            type="button"
-            onClick={onExportObsidian}
-            disabled={isExporting}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white transition"
-          >
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4" />
-            )}
-            Obsidian'a Aktar
-          </button>
-          {exportMessage && (
-            <span className="text-[11px] text-emerald-300 max-w-xs text-right">
-              {exportMessage}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Integrated Audio Player */}
-      {audioUrl && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 flex flex-wrap items-center gap-3">
-          <Volume2 className="h-4 w-4 text-emerald-300 shrink-0" />
-          <span className="text-xs text-slate-300 font-medium truncate max-w-[200px]">
-            {session.audio?.fileName}
+    <article className="notera-prose space-y-10 text-[#0D0F14]">
+      {/* Document Title Header */}
+      <header className="space-y-3 border-b border-[#D8E2F8] pb-6">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#153EFF] font-semibold">
+          <span>{guide.meta.courseName}</span>
+          <span className="text-[#D8E2F8]">/</span>
+          <Clock className="h-3.5 w-3.5 text-[#525B6B]" aria-hidden="true" />
+          <span className="text-[#525B6B] font-normal tabular-nums">
+            ~{guide.meta.estimatedReadMinutes} dk okuma
           </span>
-          <audio ref={audioRef} controls src={audioUrl} className="flex-1 h-8 min-w-[220px]" />
         </div>
-      )}
+
+        <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-[-0.025em] text-[#0D0F14] leading-[1.15]">
+          {guide.meta.lectureTitle}
+        </h1>
+
+        {guide.meta.prerequisites.length > 0 && (
+          <p className="text-xs text-[#525B6B]">
+            <strong className="text-[#0D0F14]">Ön Bilgiler: </strong>
+            {guide.meta.prerequisites.join(' · ')}
+          </p>
+        )}
+      </header>
 
       {/* Cross-Source Discrepancies Alert */}
       {guide.discrepancies.length > 0 && (
-        <section className="rounded-2xl border border-amber-500/40 bg-amber-950/25 p-5 space-y-3">
-          <h3 className="text-sm font-semibold text-amber-200 flex items-center gap-2">
-            <GitCompare className="h-4 w-4 text-amber-300 shrink-0" />
+        <section
+          aria-label="Kaynaklar arası çelişki ve hoca düzeltmeleri"
+          className="border-l-2 border-[#0D0F14] bg-[#FFFBEB] p-4 space-y-3"
+        >
+          <h2 className="text-xs font-bold text-[#0D0F14] flex items-center gap-2">
+            <GitCompare className="h-4 w-4 text-[#92400E] shrink-0" aria-hidden="true" />
             <span>Kaynaklar Arası Çelişki / Hoca Düzeltmesi</span>
-          </h3>
-          <div className="space-y-2.5">
+          </h2>
+          <div className="space-y-3 divide-y divide-[#FDE68A]">
             {guide.discrepancies.map((d, idx) => (
-              <div
-                key={idx}
-                className="rounded-xl border border-amber-500/30 bg-slate-950/60 p-3.5 text-xs sm:text-sm space-y-1.5"
-              >
-                <p className="font-semibold text-amber-200">
+              <div key={idx} className={idx > 0 ? 'pt-3 space-y-1 text-xs' : 'space-y-1 text-xs'}>
+                <p className="font-bold text-[#0D0F14]">
                   <MathText text={d.topic} />
                 </p>
-                <p className="text-slate-300">
-                  <strong className="text-emerald-300">Ses Kaydı: </strong>
+                <p className="text-[#0D0F14]">
+                  <strong className="text-[#153EFF]">Ses Kaydı: </strong>
                   <MathText text={d.audioClaim} />
                 </p>
-                <p className="text-slate-300">
-                  <strong className="text-sky-300">Tahta / Slayt: </strong>
+                <p className="text-[#0D0F14]">
+                  <strong className="text-[#525B6B]">Tahta / Slayt: </strong>
                   <MathText text={d.boardOrSlideClaim} />
                 </p>
-                <p className="text-amber-100/90">
+                <p className="text-[#92400E] font-medium">
                   <strong>Çözüm / Açıklama: </strong>
                   <MathText text={d.resolutionNote} />
                 </p>
@@ -240,22 +199,26 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
       )}
 
       {/* Big Picture */}
-      <section className="rounded-2xl border border-indigo-500/30 bg-indigo-950/20 p-5 space-y-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-indigo-300">
-          Büyük Resim
-        </h3>
-        <p className="text-sm text-slate-200 leading-relaxed">
+      <section
+        id="anchor-big-picture"
+        className="scroll-mt-6 space-y-3 border-l-2 border-[#153EFF] pl-4"
+      >
+        <h2 className="text-xs font-bold text-[#153EFF]">Büyük Resim</h2>
+        <p className="text-[15px] text-[#0D0F14] leading-[1.75]">
           <MathText text={guide.bigPicture.coreIdea} />
         </p>
-        <p className="text-sm text-slate-300 leading-relaxed">
-          <strong className="text-indigo-200">Neden Önemli: </strong>
+        <p className="text-sm text-[#525B6B] leading-relaxed">
+          <strong className="text-[#0D0F14]">Neden Önemli: </strong>
           <MathText text={guide.bigPicture.whyItMatters} />
         </p>
         {guide.bigPicture.learningObjectives.length > 0 && (
-          <ul className="space-y-1 pt-1">
+          <ul className="space-y-1.5 pt-1">
             {guide.bigPicture.learningObjectives.map((obj, idx) => (
-              <li key={idx} className="text-xs text-slate-300 flex items-start gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 mt-0.5 shrink-0" />
+              <li
+                key={idx}
+                className="text-xs sm:text-sm text-[#0D0F14] flex items-start gap-2 leading-relaxed"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#153EFF] mt-1 shrink-0" aria-hidden="true" />
                 <MathText text={obj} />
               </li>
             ))}
@@ -265,33 +228,44 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
 
       {/* Core Concepts */}
       {guide.concepts.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-base font-semibold text-slate-100">Temel Kavramlar</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <section
+          id="anchor-concepts"
+          className="scroll-mt-6 space-y-5 border-t border-[#D8E2F8] pt-8"
+        >
+          <h2 className="text-lg font-extrabold tracking-tight text-[#0D0F14]">
+            Temel Kavramlar
+          </h2>
+          <div className="space-y-6 divide-y divide-[#D8E2F8]">
             {guide.concepts.map((c, idx) => (
               <div
                 key={idx}
-                className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2"
+                id={`concept-${idx}`}
+                className={`scroll-mt-6 space-y-2 ${idx > 0 ? 'pt-6' : ''}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="font-semibold text-sm text-indigo-200">{c.term}</h4>
+                  <h3 className="text-base font-bold text-[#0D0F14]">{c.term}</h3>
                   <VerificationBadge verification={itemStatuses[`concept:${idx}`]} />
                 </div>
                 <SourceBadgeList
                   sources={c.sources}
-                  hasAudio={Boolean(audioUrl)}
-                  onSeekAudio={seekAudio}
+                  contextTitle={`Kavram: ${c.term}`}
+                  hasAudio={hasAudio}
+                  onSeekAudio={onSeekAudio}
+                  onSelectSource={onSelectSource}
                 />
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p className="text-[14.5px] text-[#0D0F14] leading-[1.75]">
                   <MathText text={c.plainExplanation} />
                 </p>
                 {c.formalDefinitionLatex && (
                   <FormulaBlock latex={c.formalDefinitionLatex} />
                 )}
                 {c.intuitionAnalogy && (
-                  <p className="text-xs text-emerald-300/90 italic">
-                    Sezgi: <MathText text={c.intuitionAnalogy} />
-                  </p>
+                  <div className="pt-1">
+                    <p className="font-hand text-xl text-[#153EFF] leading-snug">
+                      Sezgi: <MathText text={c.intuitionAnalogy} />
+                    </p>
+                    <div className="h-px w-28 bg-[#153EFF]/45 mt-1" aria-hidden="true" />
+                  </div>
                 )}
               </div>
             ))}
@@ -300,35 +274,42 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
       )}
 
       {/* Step-by-Step Sections */}
-      <section className="space-y-4">
-        <h3 className="text-base font-semibold text-slate-100">Adım Adım Ders Anlatımı</h3>
-        {guide.sections.map((section) => (
-          <article
+      <section className="space-y-10 border-t border-[#D8E2F8] pt-8">
+        {guide.sections.map((section, secIdx) => (
+          <div
             key={section.id}
-            className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4"
+            id={`section-${section.id}`}
+            className="scroll-mt-6 space-y-4 border-b border-[#D8E2F8] pb-8 last:border-b-0 last:pb-0"
           >
-            <div className="space-y-2 border-b border-slate-800 pb-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-base font-semibold text-slate-100">
-                  {section.order}. {section.title}
-                </h4>
-                <div className="flex items-center gap-2">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-tech text-xs font-semibold text-[#153EFF] tabular-nums">
+                  {String(secIdx + 1).padStart(2, '0')} / {String(totalSections).padStart(2, '0')}
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
                   <VerificationBadge verification={itemStatuses[`section:${section.id}`]} />
                   {section.timeRange && (
-                    <span className="text-xs rounded-full bg-slate-800 border border-slate-700 px-2.5 py-0.5 text-slate-300">
+                    <span className="font-mono-tech text-[11px] text-[#525B6B] tabular-nums">
                       {section.timeRange}
                     </span>
                   )}
                 </div>
               </div>
+
+              <h2 className="text-xl font-extrabold tracking-[-0.02em] text-[#0D0F14] leading-snug">
+                {section.title}
+              </h2>
+
               <SourceBadgeList
                 sources={section.sources}
-                hasAudio={Boolean(audioUrl)}
-                onSeekAudio={seekAudio}
+                contextTitle={`${section.order}. ${section.title}`}
+                hasAudio={hasAudio}
+                onSeekAudio={onSeekAudio}
+                onSelectSource={onSelectSource}
               />
             </div>
 
-            <div className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+            <div className="text-[14.5px] text-[#0D0F14] leading-[1.8] whitespace-pre-line">
               <MathText text={section.narrativeMarkdown} />
             </div>
 
@@ -337,19 +318,20 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
               return (
                 <div
                   key={dIdx}
-                  className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3"
+                  className="border-l-2 border-[#D8E2F8] pl-4 py-1 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h5 className="text-xs font-semibold uppercase tracking-wide text-sky-300">
-                      {deriv.title}
-                    </h5>
+                    <h3 className="text-xs font-bold text-[#153EFF]">{deriv.title}</h3>
                     <VerificationBadge verification={derivStatus} />
                   </div>
                   <ol className="space-y-2.5">
                     {deriv.steps.map((step, sIdx) => (
-                      <li key={sIdx} className="space-y-1.5 text-sm text-slate-300">
+                      <li
+                        key={sIdx}
+                        className="space-y-1.5 text-sm text-[#0D0F14] leading-relaxed"
+                      >
                         <div>
-                          <span className="font-semibold text-slate-200 mr-1.5">
+                          <span className="font-mono-tech text-xs font-bold text-[#153EFF] mr-2 tabular-nums">
                             {sIdx + 1}.
                           </span>
                           <MathText text={step.explanation} />
@@ -359,9 +341,9 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
                     ))}
                   </ol>
                   {derivStatus?.status === 'warning' && derivStatus.issues.length > 0 && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+                    <p className="text-xs text-[#92400E] font-medium">
                       {derivStatus.issues[0]!.message}
-                    </div>
+                    </p>
                   )}
                 </div>
               );
@@ -374,23 +356,22 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
                   return (
                     <div
                       key={hIdx}
-                      className={`rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm flex items-start justify-between gap-3 ${style.cls}`}
+                      className={`px-3.5 py-2.5 text-xs sm:text-sm flex items-start justify-between gap-3 ${style.cls}`}
                     >
                       <div className="flex items-start gap-2">
-                        <Lightbulb className="h-4 w-4 mt-0.5 shrink-0" />
-                        <div>
-                          <span className="font-semibold">{style.label}: </span>
+                        <Lightbulb className="h-4 w-4 mt-0.5 shrink-0 text-[#153EFF]" aria-hidden="true" />
+                        <div className="leading-relaxed">
+                          <strong className="font-semibold">{style.label}: </strong>
                           <MathText text={h.note} />
                         </div>
                       </div>
-                      {h.timestampSec !== undefined && audioUrl && (
+                      {h.timestampSec !== undefined && hasAudio && onSeekAudio && (
                         <button
                           type="button"
-                          onClick={() => seekAudio(h.timestampSec!)}
-                          className="shrink-0 rounded-lg bg-black/30 px-2 py-1 text-[11px] hover:bg-black/50"
+                          onClick={() => onSeekAudio(h.timestampSec!)}
+                          className="shrink-0 font-mono-tech text-[11px] font-semibold text-[#153EFF] border-b border-[#153EFF] tabular-nums"
                         >
-                          {Math.floor(h.timestampSec / 60)}:
-                          {String(Math.floor(h.timestampSec % 60)).padStart(2, '0')}
+                          {formatTimeClock(h.timestampSec)}
                         </button>
                       )}
                     </div>
@@ -400,55 +381,65 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
             )}
 
             {section.checkpointQuestion && (
-              <details className="rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-xs sm:text-sm">
-                <summary className="cursor-pointer font-medium text-indigo-300">
+              <details className="border-t border-b border-[#D8E2F8] py-2.5 text-sm">
+                <summary className="cursor-pointer font-semibold text-[#153EFF] select-none">
                   Ara Kontrol: <MathText text={section.checkpointQuestion.question} />
                 </summary>
-                <p className="mt-2 text-slate-300">
+                <p className="mt-2 text-xs sm:text-sm text-[#0D0F14] leading-relaxed pl-3 border-l-2 border-[#153EFF]">
                   <MathText text={section.checkpointQuestion.answer} />
                 </p>
               </details>
             )}
-          </article>
+          </div>
         ))}
       </section>
 
       {/* Formula Sheet */}
       {guide.formulaSheet.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-base font-semibold text-slate-100">Formül Özeti</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <section
+          id="anchor-formulas"
+          className="scroll-mt-6 space-y-5 border-t border-[#D8E2F8] pt-8"
+        >
+          <h2 className="text-lg font-extrabold tracking-tight text-[#0D0F14]">
+            Formül Özeti
+          </h2>
+          <div className="space-y-6 divide-y divide-[#D8E2F8]">
             {guide.formulaSheet.map((f, idx) => {
               const fStatus = itemStatuses[`formula:${idx}`];
               return (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2"
+                  id={`formula-${idx}`}
+                  className={`scroll-mt-6 space-y-2 ${idx > 0 ? 'pt-6' : ''}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="font-semibold text-sm text-slate-100">{f.name}</h4>
+                    <h3 className="font-bold text-sm text-[#0D0F14]">{f.name}</h3>
                     <VerificationBadge verification={fStatus} />
                   </div>
                   <SourceBadgeList
                     sources={f.sources}
-                    hasAudio={Boolean(audioUrl)}
-                    onSeekAudio={seekAudio}
+                    contextTitle={`Formül: ${f.name}`}
+                    hasAudio={hasAudio}
+                    onSeekAudio={onSeekAudio}
+                    onSelectSource={onSelectSource}
                   />
                   <FormulaBlock latex={f.latex} />
                   {fStatus?.status === 'warning' && fStatus.issues.length > 0 && (
-                    <p className="text-[11px] text-amber-300">
+                    <p className="text-xs font-medium text-[#92400E]">
                       {fStatus.issues[0]!.message}
                     </p>
                   )}
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs sm:text-sm text-[#0D0F14] leading-relaxed">
                     <MathText text={f.meaning} />
                   </p>
-                  <p className="text-xs text-slate-400">
-                    <strong>Kullanım:</strong> <MathText text={f.whenToUse} />
+                  <p className="text-xs text-[#525B6B] leading-relaxed">
+                    <strong className="text-[#0D0F14]">Ne zaman kullanılır: </strong>
+                    <MathText text={f.whenToUse} />
                   </p>
                   {f.pitfall && (
-                    <p className="text-xs text-amber-300/90">
-                      <strong>Tuzak:</strong> <MathText text={f.pitfall} />
+                    <p className="text-xs text-[#92400E] leading-relaxed">
+                      <strong>Tuzak: </strong>
+                      <MathText text={f.pitfall} />
                     </p>
                   )}
                 </div>
@@ -460,97 +451,110 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
 
       {/* Worked Examples */}
       {guide.workedExamples.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-base font-semibold text-slate-100">Çözümlü Örnekler</h3>
-          {guide.workedExamples.map((ex, idx) => {
-            const open = Boolean(revealedExamples[idx]);
-            const exStatus = itemStatuses[`example:${idx}`];
-            return (
-              <div
-                key={idx}
-                className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="font-semibold text-sm text-indigo-200">
-                    Örnek {idx + 1}: {ex.title}
-                  </h4>
-                  <VerificationBadge verification={exStatus} />
-                </div>
-                <SourceBadgeList
-                  sources={ex.sources}
-                  hasAudio={Boolean(audioUrl)}
-                  onSeekAudio={seekAudio}
-                />
-                <p className="text-sm text-slate-200">
-                  <MathText text={ex.problemMarkdown} />
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRevealedExamples((prev) => ({ ...prev, [idx]: !open }))
-                  }
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 hover:text-emerald-200"
+        <section
+          id="anchor-examples"
+          className="scroll-mt-6 space-y-5 border-t border-[#D8E2F8] pt-8"
+        >
+          <h2 className="text-lg font-extrabold tracking-tight text-[#0D0F14]">
+            Çözümlü Örnekler
+          </h2>
+          <div className="space-y-6 divide-y divide-[#D8E2F8]">
+            {guide.workedExamples.map((ex, idx) => {
+              const open = Boolean(revealedExamples[idx]);
+              const exStatus = itemStatuses[`example:${idx}`];
+              return (
+                <div
+                  key={idx}
+                  id={`example-${idx}`}
+                  className={`scroll-mt-6 space-y-2.5 ${idx > 0 ? 'pt-6' : ''}`}
                 >
-                  {open ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                  {open ? 'Çözümü Gizle' : 'Çözümü Göster'}
-                </button>
-                {open && (
-                  <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 space-y-2 text-xs sm:text-sm">
-                    <ol className="space-y-1.5 list-decimal list-inside text-slate-300">
-                      {ex.steps.map((s, sIdx) => (
-                        <li key={sIdx}>
-                          <MathText text={s} />
-                        </li>
-                      ))}
-                    </ol>
-                    {exStatus?.status === 'warning' && exStatus.issues.length > 0 && (
-                      <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
-                        {exStatus.issues[0]!.message}
-                      </div>
-                    )}
-                    <p className="font-semibold text-emerald-300">
-                      Sonuç: <MathText text={ex.finalAnswer} />
-                    </p>
-                    <p className="text-xs text-slate-400 italic">
-                      Altın Çıkarım: <MathText text={ex.takeaway} />
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm text-[#0D0F14]">
+                      Örnek {idx + 1}: {ex.title}
+                    </h3>
+                    <VerificationBadge verification={exStatus} />
                   </div>
-                )}
-              </div>
-            );
-          })}
+                  <SourceBadgeList
+                    sources={ex.sources}
+                    contextTitle={`Örnek ${idx + 1}: ${ex.title}`}
+                    hasAudio={hasAudio}
+                    onSeekAudio={onSeekAudio}
+                    onSelectSource={onSelectSource}
+                  />
+                  <div className="text-sm text-[#0D0F14] leading-relaxed">
+                    <MathText text={ex.problemMarkdown} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRevealedExamples((prev) => ({ ...prev, [idx]: !open }))
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#153EFF] hover:underline"
+                  >
+                    {open ? (
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{open ? 'Çözümü Gizle' : 'Çözümü Göster'}</span>
+                  </button>
+                  {open && (
+                    <div className="border-l-2 border-[#153EFF] bg-[#F7FAFF] p-3.5 space-y-2 text-xs sm:text-sm">
+                      <ol className="space-y-1.5 list-decimal list-inside text-[#0D0F14] leading-relaxed">
+                        {ex.steps.map((s, sIdx) => (
+                          <li key={sIdx}>
+                            <MathText text={s} />
+                          </li>
+                        ))}
+                      </ol>
+                      {exStatus?.status === 'warning' && exStatus.issues.length > 0 && (
+                        <p className="text-xs font-medium text-[#92400E]">
+                          {exStatus.issues[0]!.message}
+                        </p>
+                      )}
+                      <p className="font-bold text-[#153EFF]">
+                        Sonuç: <MathText text={ex.finalAnswer} />
+                      </p>
+                      <p className="text-xs text-[#525B6B] italic">
+                        Altın Çıkarım: <MathText text={ex.takeaway} />
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 
       {/* Self-Test Questions */}
       {guide.selfTestQuestions.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-base font-semibold text-slate-100 flex items-center gap-2">
-            <HelpCircle className="h-4 w-4 text-indigo-300" />
+        <section
+          id="anchor-selftest"
+          className="scroll-mt-6 space-y-5 border-t border-[#D8E2F8] pt-8"
+        >
+          <h2 className="text-lg font-extrabold tracking-tight text-[#0D0F14] flex items-center gap-2">
+            <HelpCircle className="h-4 w-4 text-[#153EFF]" aria-hidden="true" />
             <span>Kendini Sına</span>
-          </h3>
-          <div className="space-y-2.5">
+          </h2>
+          <div className="space-y-5 divide-y divide-[#D8E2F8]">
             {guide.selfTestQuestions.map((q, idx) => {
               const revealed = Boolean(revealedChecks[idx]);
               return (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-2"
+                  className={`space-y-2 ${idx > 0 ? 'pt-5' : ''}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm text-slate-200 font-medium">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm text-[#0D0F14] font-semibold leading-relaxed">
                       {idx + 1}. <MathText text={q.question} />
                     </p>
-                    <span className="text-[11px] uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                    <span className="text-[11px] font-medium text-[#525B6B] shrink-0">
                       {q.difficulty}
                     </span>
                   </div>
                   {q.hint && (
-                    <p className="text-xs text-slate-400">
+                    <p className="font-hand text-xl text-[#153EFF]">
                       İpucu: <MathText text={q.hint} />
                     </p>
                   )}
@@ -559,12 +563,12 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
                     onClick={() =>
                       setRevealedChecks((prev) => ({ ...prev, [idx]: !revealed }))
                     }
-                    className="text-xs text-indigo-300 hover:text-indigo-200 font-medium"
+                    className="text-xs font-semibold text-[#153EFF] border-b border-[#153EFF] pb-0.5"
                   >
                     {revealed ? 'Cevabı Gizle' : 'Cevabı Göster'}
                   </button>
                   {revealed && (
-                    <p className="text-xs sm:text-sm text-emerald-200 bg-emerald-950/30 border border-emerald-500/30 rounded-lg p-3">
+                    <p className="text-xs sm:text-sm text-[#0D0F14] bg-[#F7FAFF] border-l-2 border-[#153EFF] p-3 leading-relaxed">
                       <MathText text={q.answer} />
                     </p>
                   )}
@@ -577,12 +581,12 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
 
       {/* Gaps & Warnings */}
       {guide.gapsAndWarnings.length > 0 && (
-        <section className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-            <AlertTriangle className="h-4 w-4" />
+        <section className="border-l-2 border-[#92400E] bg-[#FFFBEB] p-4 space-y-2">
+          <h2 className="text-xs font-bold text-[#92400E] flex items-center gap-1.5">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <span>Eksikler ve Güvenilirlik Notları</span>
-          </h3>
-          <ul className="space-y-1 text-xs text-amber-200/90 list-disc list-inside">
+          </h2>
+          <ul className="space-y-1 text-xs text-[#0D0F14] list-disc list-inside leading-relaxed">
             {guide.gapsAndWarnings.map((w, idx) => (
               <li key={idx}>
                 <MathText text={w.message} />
@@ -591,6 +595,6 @@ export const GuideReader: React.FC<GuideReaderProps> = ({
           </ul>
         </section>
       )}
-    </div>
+    </article>
   );
 };

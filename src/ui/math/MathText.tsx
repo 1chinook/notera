@@ -21,7 +21,13 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
             displayMode: true,
             throwOnError: false,
           });
-          return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} />;
+          return (
+            <span
+              key={idx}
+              className="block max-w-full overflow-x-auto py-1 text-[#0D0F14]"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          );
         }
         if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
           const expr = part.slice(1, -1).trim();
@@ -49,7 +55,7 @@ export const FormulaBlock: React.FC<FormulaBlockProps> = ({ latex, className = '
   if (!looksLikeLatex) {
     return (
       <div
-        className={`rounded-lg bg-slate-900/90 border border-slate-800 px-4 py-3 text-indigo-200 font-medium text-sm ${className}`.trim()}
+        className={`max-w-full overflow-x-auto border-l-2 border-[#153EFF] bg-[#F7FAFF] px-4 py-3 text-[#0D0F14] font-medium text-sm ${className}`.trim()}
       >
         {cleaned}
       </div>
@@ -63,7 +69,7 @@ export const FormulaBlock: React.FC<FormulaBlockProps> = ({ latex, className = '
 
   return (
     <div
-      className={`rounded-lg bg-slate-900/90 border border-slate-800 px-4 py-2 text-indigo-100 overflow-x-auto ${className}`.trim()}
+      className={`max-w-full overflow-x-auto border-l-2 border-[#153EFF] bg-[#F7FAFF] px-4 py-3 text-[#0D0F14] ${className}`.trim()}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
